@@ -1,0 +1,2467 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tứ Linh Đấu Trí 3D — Võ Lâm Kiếm Hiệp</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800;900&family=Cinzel+Decorative:wght@700;900&display=swap" rel="stylesheet" />
+
+  <!-- Three.js r128 for 3D Wuxia Arena & Heroes -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+  <!-- JSZip & Mammoth.js for Direct OOXML + HTML .docx Parsing -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+
+  <!-- QRCode.js & LZ-String for 4-Digit PIN + Cross-Device QR/Link Sync -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/lz-string/1.5.0/lz-string.min.js"></script>
+
+  <style>
+    body {
+      font-family: 'Be Vietnam Pro', sans-serif;
+      overflow-x: hidden;
+    }
+    .font-wuxia {
+      font-family: 'Cinzel Decorative', 'Be Vietnam Pro', serif;
+    }
+
+    /* Animated Wuxia gradient backdrops */
+    .bg-wuxia-shell {
+      background: radial-gradient(circle at top left, #fef3c7 0%, #e0f2fe 42%, #fae8ff 82%, #fde68a 100%);
+    }
+
+    /* 3D Arena Canvas Container */
+    .arena-stage-wrap {
+      position: relative;
+      width: 100%;
+      height: 360px;
+      border-radius: 1.25rem;
+      overflow: hidden;
+      background: linear-gradient(180deg, #0f172a 0%, #1e3a8a 55%, #312e81 100%);
+      box-shadow: 0 18px 40px -12px rgba(30, 27, 75, 0.45);
+    }
+    @media (min-width: 768px) {
+      .arena-stage-wrap {
+        height: 430px;
+      }
+    }
+    .arena-stage-wrap canvas {
+      display: block;
+      width: 100% !important;
+      height: 100% !important;
+    }
+
+    /* Dramatic K.O. Finisher Animation */
+    @keyframes koSlam {
+      0% {
+        transform: scale(3.2) rotate(-14deg);
+        opacity: 0;
+        filter: blur(8px);
+      }
+      55% {
+        transform: scale(0.92) rotate(3deg);
+        opacity: 1;
+        filter: blur(0);
+      }
+      75% {
+        transform: scale(1.08) rotate(-2deg);
+      }
+      100% {
+        transform: scale(1) rotate(0deg);
+        opacity: 1;
+      }
+    }
+    .animate-ko-slam {
+      animation: koSlam 0.65s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    @keyframes screenShake {
+      0%, 100% { transform: translate(0, 0); }
+      15% { transform: translate(-10px, 6px); }
+      30% { transform: translate(10px, -6px); }
+      45% { transform: translate(-8px, -5px); }
+      60% { transform: translate(8px, 5px); }
+      75% { transform: translate(-5px, 3px); }
+    }
+    .animate-shake {
+      animation: screenShake 0.55s ease-in-out;
+    }
+
+    /* Glowing buttons */
+    .btn-wuxia-gold {
+      background: linear-gradient(135deg, #f59e0b 0%, #ea580c 50%, #dc2626 100%);
+      box-shadow: 0 8px 20px -4px rgba(234, 88, 12, 0.5);
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    .btn-wuxia-gold:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 12px 24px -4px rgba(220, 38, 38, 0.6);
+    }
+    .btn-wuxia-gold:active {
+      transform: scale(0.97);
+    }
+  </style>
+</head>
+<body class="bg-wuxia-shell min-h-screen text-slate-800 selection:bg-amber-300 selection:text-slate-900">
+
+  <!-- Toast Notification Banner (Replaces alert/confirm) -->
+  <div id="toast-box" class="fixed top-4 right-4 z-50 max-w-sm pointer-events-none transition-all duration-300 opacity-0 -translate-y-3">
+    <div id="toast-inner" class="rounded-2xl px-4 py-3 shadow-2xl border backdrop-blur-md bg-slate-900/90 text-white border-amber-400/50 flex items-center gap-3 text-sm font-medium">
+      <span id="toast-icon" class="text-lg">⚔️</span>
+      <span id="toast-msg">Thông báo hệ thống</span>
+    </div>
+  </div>
+
+  <!-- Main Container -->
+  <div class="max-w-7xl mx-auto px-3 sm:px-6 py-4 sm:py-6">
+
+    <!-- Top Navigation Bar (4 Main Tabs Only) -->
+    <header class="rounded-3xl bg-white/85 backdrop-blur-xl border border-amber-200/80 shadow-xl p-3 sm:p-4 mb-5">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+        <!-- Brand Identity -->
+        <div class="flex items-center gap-3">
+          <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-amber-500 via-rose-600 to-indigo-700 flex items-center justify-center text-white shadow-lg shrink-0">
+            <svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <path d="M14.5 17.5L3 6V3h3l11.5 11.5" />
+              <path d="M13 19l6-6" />
+              <path d="M16 16l4 4" />
+              <path d="M9.5 17.5L21 6V3h-3L6.5 14.5" />
+            </svg>
+          </div>
+          <div>
+            <h1 class="text-lg sm:text-xl font-black tracking-tight bg-gradient-to-r from-rose-600 via-amber-600 to-indigo-700 bg-clip-text text-transparent">
+              TỨ LINH ĐẤU TRÍ 3D
+            </h1>
+            <p class="text-xs font-semibold text-slate-500">
+              Võ Lâm Kiếm Hiệp • Đề Kiểm Tra Trực Tiếp (.docx) • Mã PIN 4 Chữ Số
+            </p>
+          </div>
+        </div>
+
+        <!-- 4 Core Navigation Tabs -->
+        <nav class="grid grid-cols-2 sm:grid-cols-4 gap-2" aria-label="Điều hướng chính">
+          <button type="button" id="nav-teacher" onclick="window.switchTab('teacher')"
+            class="tab-btn px-3 sm:px-4 py-2.5 rounded-2xl font-bold text-xs sm:text-sm transition-all flex items-center justify-center gap-1.5 shadow-sm border">
+            <span>📜</span><span>Mục Giáo Viên</span>
+          </button>
+          <button type="button" id="nav-student" onclick="window.switchTab('student')"
+            class="tab-btn px-3 sm:px-4 py-2.5 rounded-2xl font-bold text-xs sm:text-sm transition-all flex items-center justify-center gap-1.5 shadow-sm border">
+            <span>⚔️</span><span>Mục Học Sinh</span>
+          </button>
+          <button type="button" id="nav-tv" onclick="window.switchTab('tv')"
+            class="tab-btn px-3 sm:px-4 py-2.5 rounded-2xl font-bold text-xs sm:text-sm transition-all flex items-center justify-center gap-1.5 shadow-sm border">
+            <span>📺</span><span>Mục Tivi</span>
+          </button>
+          <button type="button" id="nav-leaderboard" onclick="window.switchTab('leaderboard')"
+            class="tab-btn px-3 sm:px-4 py-2.5 rounded-2xl font-bold text-xs sm:text-sm transition-all flex items-center justify-center gap-1.5 shadow-sm border">
+            <span>🏆</span><span>Bảng Xếp Hạng</span>
+          </button>
+        </nav>
+      </div>
+    </header>
+
+    <!-- =========================================================
+         TAB 1: MỤC GIÁO VIÊN (Đề kiểm tra, Tạo mã QR, Sao chép link)
+    ========================================================== -->
+    <section id="view-teacher" class="space-y-5">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+
+        <!-- Left Column: Upload .docx Exam -->
+        <div class="lg:col-span-7 rounded-3xl bg-gradient-to-br from-amber-50 via-white to-rose-50 border-2 border-amber-200 shadow-xl p-5 sm:p-6">
+          <div class="flex items-center justify-between gap-2 mb-4">
+            <div>
+              <span class="inline-block px-3 py-1 rounded-full text-xs font-extrabold bg-amber-100 text-amber-800 border border-amber-300 mb-1">
+                BƯỚC 1 • ĐỀ KIỂM TRA TỪ GIÁO VIÊN
+              </span>
+              <h2 class="text-xl font-black text-slate-900">Tải Lên Đề Kiểm Tra (.docx)</h2>
+            </div>
+            <span id="teacher-q-badge" class="px-3 py-1.5 rounded-2xl text-xs font-extrabold bg-slate-100 text-slate-600 border border-slate-200">
+              Chưa có đề
+            </span>
+          </div>
+
+          <p class="text-sm text-slate-600 mb-4 leading-relaxed">
+            Hệ thống <strong>không sử dụng đề mẫu</strong>. Giáo viên tải tệp Word (<code class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 font-semibold">.docx</code>) có đủ 4 đáp án <strong>A, B, C, D</strong> và <strong>in đậm đáp án đúng</strong>. Học sinh sẽ thi đấu đúng 100% bộ câu hỏi này.
+          </p>
+
+          <!-- Upload Dropzone -->
+          <label for="docx-input"
+            class="block cursor-pointer rounded-2xl border-2 border-dashed border-amber-400 bg-white/90 hover:bg-amber-50/80 transition-all p-6 text-center group">
+            <input id="docx-input" type="file" accept=".docx" class="hidden" onchange="window.handleDocxUpload(event)" />
+            <div class="w-14 h-14 mx-auto mb-3 rounded-2xl bg-gradient-to-br from-amber-400 to-rose-500 text-white flex items-center justify-center text-2xl shadow-md group-hover:scale-105 transition-transform">
+              📄
+            </div>
+            <p class="text-base font-extrabold text-slate-800">Nhấn để chọn tệp đề kiểm tra (.docx)</p>
+            <p id="uploaded-file-name" class="text-xs text-slate-500 mt-1">Hỗ trợ tách chuẩn cả 4 đáp án A, B, C, D nằm cùng hàng hoặc xuống dòng</p>
+          </label>
+
+          <!-- Parsed Questions Preview List -->
+          <div id="teacher-preview-wrap" class="hidden mt-5">
+            <div class="flex items-center justify-between mb-2">
+              <h3 class="text-sm font-extrabold text-emerald-800 flex items-center gap-1.5">
+                <span>✅</span>
+                <span id="teacher-preview-title">Danh sách câu hỏi đã trích xuất</span>
+              </h3>
+              <button type="button" onclick="window.clearTeacherExam()"
+                class="text-xs font-bold text-rose-600 hover:text-rose-800 px-2.5 py-1 rounded-xl bg-rose-50 border border-rose-200">
+                Xóa đề hiện tại
+              </button>
+            </div>
+            <div id="teacher-question-list" class="max-h-72 overflow-y-auto space-y-2.5 pr-1"></div>
+          </div>
+        </div>
+
+        <!-- Right Column: 4-Digit PIN, QR Code, Copy Link -->
+        <div class="lg:col-span-5 rounded-3xl bg-gradient-to-br from-indigo-900 via-purple-900 to-rose-900 text-white border-2 border-amber-400/50 shadow-2xl p-5 sm:p-6 flex flex-col justify-between">
+          <div>
+            <span class="inline-block px-3 py-1 rounded-full text-xs font-extrabold bg-amber-400/20 text-amber-300 border border-amber-400/40 mb-2">
+              BƯỚC 2 • PHÁT MÃ PHÒNG THI
+            </span>
+            <h2 class="text-xl font-black text-white mb-1">Mã PIN 4 Số &amp; Mã QR</h2>
+            <p class="text-xs text-indigo-200 mb-4">
+              Chỉ kích hoạt sau khi giáo viên tải đề kiểm tra lên thành công.
+            </p>
+
+            <!-- 4-Digit PIN Display -->
+            <div class="rounded-2xl bg-white/10 backdrop-blur-md border border-white/20 p-4 text-center mb-4">
+              <p class="text-xs uppercase tracking-widest text-amber-300 font-bold mb-1">Mã PIN Phòng Đấu (4 chữ số)</p>
+              <div id="teacher-pin-display" class="text-4xl sm:text-5xl font-black tracking-[0.25em] text-amber-300 font-mono py-1">
+                ----
+              </div>
+              <p id="teacher-pin-status" class="text-xs text-indigo-200 mt-1">Vui lòng tải tệp .docx ở Bước 1 để tạo mã PIN</p>
+            </div>
+
+            <!-- QR Code Box -->
+            <div class="rounded-2xl bg-white p-4 flex flex-col items-center justify-center shadow-inner mb-4">
+              <div id="teacher-qrcode" class="min-h-[168px] flex items-center justify-center">
+                <p class="text-xs text-slate-400 text-center px-4">Mã QR phòng thi sẽ hiển thị tại đây sau khi tải đề</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Action Buttons: Generate/Refresh PIN, Copy Link, Quick Student Test -->
+          <div class="space-y-2.5">
+            <div class="grid grid-cols-2 gap-2.5">
+              <button type="button" onclick="window.regenerateRoomPin()"
+                class="py-3 px-3 rounded-2xl font-extrabold text-xs sm:text-sm bg-amber-400 hover:bg-amber-300 text-slate-950 shadow-lg transition-all flex items-center justify-center gap-1.5">
+                <span>🔄</span><span>Tạo Mã QR / PIN</span>
+              </button>
+              <button type="button" onclick="window.copyRoomLink()"
+                class="py-3 px-3 rounded-2xl font-extrabold text-xs sm:text-sm bg-cyan-400 hover:bg-cyan-300 text-slate-950 shadow-lg transition-all flex items-center justify-center gap-1.5">
+                <span>🔗</span><span>Sao Chép Link</span>
+              </button>
+            </div>
+
+            <button type="button" id="btn-quick-test-student" onclick="window.quickTestAsStudent()"
+              class="hidden w-full py-3 px-4 rounded-2xl font-extrabold text-xs sm:text-sm bg-emerald-400 hover:bg-emerald-300 text-slate-950 shadow-lg transition-all flex items-center justify-center gap-2">
+              <span>🎮</span><span>Đóng Vai Học Sinh Chơi Thử Đề Này Ngay</span>
+            </button>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- =========================================================
+         TAB 2: MỤC HỌC SINH (Vào phòng, Chọn 4 nhân vật 3D, Boss AI / 2 Người)
+    ========================================================== -->
+    <section id="view-student" class="hidden space-y-5">
+
+      <!-- Student Lobby Card (Visible before match starts) -->
+      <div id="student-lobby-panel" class="rounded-3xl bg-gradient-to-br from-cyan-50 via-white to-amber-50 border-2 border-cyan-300 shadow-xl p-4 sm:p-6 space-y-5">
+
+        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3 border-b border-cyan-200/80 pb-4">
+          <div>
+            <span class="inline-block px-3 py-1 rounded-full text-xs font-extrabold bg-gradient-to-r from-cyan-600 to-indigo-600 text-white mb-1">
+              VÕ ĐÀI TRÍ TUỆ • CHỌN ANH HÙNG XUẤT TRẬN
+            </span>
+            <h2 class="text-xl sm:text-2xl font-black text-slate-900">Vào Phòng Chơi Game</h2>
+          </div>
+
+          <!-- Game Mode Selector: Boss AI vs 2 Players -->
+          <div class="grid grid-cols-2 gap-2 bg-slate-100 p-1.5 rounded-2xl border border-slate-200">
+            <button type="button" id="mode-ai-btn" onclick="window.setGameMode('ai')"
+              class="px-3 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition-all flex items-center justify-center gap-1.5">
+              <span>🐉</span><span>Đấu Boss AI</span>
+            </button>
+            <button type="button" id="mode-pvp-btn" onclick="window.setGameMode('pvp')"
+              class="px-3 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition-all flex items-center justify-center gap-1.5">
+              <span>⚔️</span><span>Đối Kháng 2 Người</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Room PIN & Player Name Inputs -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <div class="rounded-2xl bg-gradient-to-r from-amber-100/80 to-orange-100/80 border border-amber-300 p-3.5">
+            <label for="student-pin-input" class="block text-xs font-extrabold text-amber-900 uppercase mb-1">
+              🔑 Mã PIN Phòng Thi (4 chữ số)
+            </label>
+            <input id="student-pin-input" type="text" inputmode="numeric" maxlength="4" placeholder="VD: 4829"
+              class="w-full rounded-xl px-3.5 py-2.5 bg-white border-2 border-amber-400 text-center text-xl font-black tracking-[0.25em] text-slate-900 focus:outline-none focus:border-rose-500" />
+          </div>
+
+          <div class="rounded-2xl bg-gradient-to-r from-cyan-100/80 to-blue-100/80 border border-cyan-300 p-3.5">
+            <label for="p1-name-input" class="block text-xs font-extrabold text-cyan-950 uppercase mb-1">
+              🥋 Tên Học Sinh 1 (Bên Trái)
+            </label>
+            <input id="p1-name-input" type="text" maxlength="24" placeholder="Nhập họ tên học sinh..."
+              class="w-full rounded-xl px-3.5 py-2.5 bg-white border-2 border-cyan-400 font-bold text-slate-900 focus:outline-none focus:border-indigo-600" />
+          </div>
+
+          <div id="p2-name-wrap" class="rounded-2xl bg-gradient-to-r from-rose-100/80 to-pink-100/80 border border-rose-300 p-3.5">
+            <label for="p2-name-input" class="block text-xs font-extrabold text-rose-950 uppercase mb-1">
+              🔥 Đối Thủ (Boss AI / Học Sinh 2)
+            </label>
+            <input id="p2-name-input" type="text" maxlength="24" value="Boss Ma Tôn AI" disabled
+              class="w-full rounded-xl px-3.5 py-2.5 bg-white/80 border-2 border-rose-300 font-bold text-slate-700 focus:outline-none focus:border-rose-600" />
+          </div>
+        </div>
+
+        <!-- 4 Wuxia 3D Heroes Roster -->
+        <div>
+          <div class="flex items-center justify-between mb-2.5">
+            <h3 class="text-sm font-extrabold text-slate-800 uppercase tracking-wide">
+              ✨ Chọn 1 Trong 4 Đại Hiệp 3D Kiếm Hiệp
+            </h3>
+            <span id="selected-hero-label" class="text-xs font-extrabold px-3 py-1 rounded-full bg-indigo-100 text-indigo-800">
+              Đang chọn: Lam Bạch Kiếm Khách
+            </span>
+          </div>
+
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-3" id="hero-cards-grid">
+            <!-- Hero 1 -->
+            <button type="button" onclick="window.selectHero('lam_kiem')" id="hero-card-lam_kiem"
+              class="hero-card text-left rounded-2xl p-3.5 border-2 transition-all bg-gradient-to-br from-sky-100 via-blue-50 to-indigo-100 border-sky-500 ring-2 ring-sky-400 shadow-md">
+              <div class="flex items-center justify-between mb-1.5">
+                <span class="text-2xl">🗡️</span>
+                <span class="text-[11px] font-black px-2 py-0.5 rounded-full bg-sky-600 text-white">Hàn Băng Kiếm</span>
+              </div>
+              <div class="font-black text-sm sm:text-base text-slate-900">Lam Bạch Kiếm Khách</div>
+              <p class="text-xs text-slate-600 mt-0.5">Giáp bạc trường bào lam, kiếm khí băng hàn.</p>
+            </button>
+
+            <!-- Hero 2 -->
+            <button type="button" onclick="window.selectHero('bach_tien')" id="hero-card-bach_tien"
+              class="hero-card text-left rounded-2xl p-3.5 border-2 transition-all bg-gradient-to-br from-fuchsia-50 via-purple-50 to-pink-100 border-purple-200 hover:border-purple-400">
+              <div class="flex items-center justify-between mb-1.5">
+                <span class="text-2xl">🌸</span>
+                <span class="text-[11px] font-black px-2 py-0.5 rounded-full bg-purple-600 text-white">Tử Hà Ngọc Kiếm</span>
+              </div>
+              <div class="font-black text-sm sm:text-base text-slate-900">Bạch Y Tiên Tử</div>
+              <p class="text-xs text-slate-600 mt-0.5">Váy lụa trắng viền tím, tiên kiếm linh quang.</p>
+            </button>
+
+            <!-- Hero 3 -->
+            <button type="button" onclick="window.selectHero('hac_de')" id="hero-card-hac_de"
+              class="hero-card text-left rounded-2xl p-3.5 border-2 transition-all bg-gradient-to-br from-slate-200 via-violet-100 to-amber-100 border-violet-200 hover:border-violet-500">
+              <div class="flex items-center justify-between mb-1.5">
+                <span class="text-2xl">⚡</span>
+                <span class="text-[11px] font-black px-2 py-0.5 rounded-full bg-violet-900 text-amber-300">Huyền Thiết Ma Kiếm</span>
+              </div>
+              <div class="font-black text-sm sm:text-base text-slate-900">Hắc Tử Kiếm Đế</div>
+              <p class="text-xs text-slate-600 mt-0.5">Hắc bào viền vàng kim, lôi khí tím sẫm.</p>
+            </button>
+
+            <!-- Hero 4 -->
+            <button type="button" onclick="window.selectHero('hong_thuong')" id="hero-card-hong_thuong"
+              class="hero-card text-left rounded-2xl p-3.5 border-2 transition-all bg-gradient-to-br from-rose-100 via-orange-50 to-amber-100 border-rose-200 hover:border-rose-500">
+              <div class="flex items-center justify-between mb-1.5">
+                <span class="text-2xl">🔱</span>
+                <span class="text-[11px] font-black px-2 py-0.5 rounded-full bg-rose-600 text-amber-200">Xích Hỏa Long Thương</span>
+              </div>
+              <div class="font-black text-sm sm:text-base text-slate-900">Hồng Y Thương Thần</div>
+              <p class="text-xs text-slate-600 mt-0.5">Chiến bào đỏ phượng hoàng, hỏa thương rực lửa.</p>
+            </button>
+          </div>
+        </div>
+
+        <!-- Start Match Button -->
+        <div class="pt-1 flex flex-col sm:flex-row items-center justify-between gap-3">
+          <div id="student-exam-ready-hint" class="text-xs font-bold text-slate-600">
+            💡 Nhập đúng <strong>Mã PIN 4 chữ số</strong> từ giáo viên để mở khóa đề kiểm tra.
+          </div>
+          <button type="button" onclick="window.startBattle()"
+            class="w-full sm:w-auto btn-wuxia-gold text-white font-black text-base px-8 py-3.5 rounded-2xl flex items-center justify-center gap-2">
+            <span>⚔️</span><span>BẮT ĐẦU TỶ THÍ VÕ LÂM</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 3D Arena Stage (Shared visually in Student View) -->
+      <div id="student-arena-container" class="arena-stage-wrap border-2 border-amber-400/70">
+        <!-- Three.js Canvas Mount -->
+        <div id="three-arena-mount" class="w-full h-full"></div>
+
+        <!-- Top HUD Overlay inside 3D Stage -->
+        <div class="absolute top-3 left-3 right-3 z-10 pointer-events-none flex items-center justify-between gap-2">
+          <!-- Player 1 HP Bar -->
+          <div class="w-[42%] rounded-2xl bg-slate-950/75 backdrop-blur-md border border-cyan-400/60 p-2 sm:p-2.5 text-white shadow-lg">
+            <div class="flex items-center justify-between text-xs font-extrabold mb-1">
+              <span id="hud-p1-name" class="truncate text-cyan-300">Lam Bạch Kiếm Khách</span>
+              <span id="hud-p1-hp-text" class="text-amber-300 ml-1">100 HP</span>
+            </div>
+            <div class="w-full h-2.5 rounded-full bg-slate-800 overflow-hidden">
+              <div id="hud-p1-hp-bar" class="h-full bg-gradient-to-r from-cyan-400 via-sky-500 to-emerald-400 transition-all duration-300" style="width: 100%"></div>
+            </div>
+          </div>
+
+          <!-- Center VS & Question Counter -->
+          <div class="px-2.5 py-1.5 rounded-2xl bg-gradient-to-b from-amber-500 to-red-700 text-white text-center shadow-lg border border-amber-200 shrink-0">
+            <div class="font-wuxia text-xs sm:text-sm font-black leading-none">VS</div>
+            <div id="hud-q-counter" class="text-[10px] sm:text-xs font-extrabold mt-0.5">Sẵn sàng</div>
+          </div>
+
+          <!-- Player 2 / Boss HP Bar -->
+          <div class="w-[42%] rounded-2xl bg-slate-950/75 backdrop-blur-md border border-rose-400/60 p-2 sm:p-2.5 text-white shadow-lg">
+            <div class="flex items-center justify-between text-xs font-extrabold mb-1">
+              <span id="hud-p2-name" class="truncate text-rose-300">Boss Ma Tôn AI</span>
+              <span id="hud-p2-hp-text" class="text-amber-300 ml-1">100 HP</span>
+            </div>
+            <div class="w-full h-2.5 rounded-full bg-slate-800 overflow-hidden">
+              <div id="hud-p2-hp-bar" class="h-full bg-gradient-to-r from-rose-500 via-orange-500 to-amber-400 transition-all duration-300" style="width: 100%"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Dramatic K.O. Finisher Overlay -->
+        <div id="ko-overlay" class="hidden absolute inset-0 z-20 bg-radial from-red-950/40 via-slate-950/65 to-slate-950/85 backdrop-blur-[2px] flex flex-col items-center justify-center p-4 text-center">
+          <div class="animate-ko-slam">
+            <div class="font-wuxia text-6xl sm:text-8xl font-black text-transparent bg-clip-text bg-gradient-to-b from-yellow-200 via-amber-400 to-red-600 drop-shadow-[0_6px_24px_rgba(239,68,68,0.95)] tracking-wider">
+              K.O.!
+            </div>
+            <p id="ko-winner-banner" class="mt-2 px-5 py-2 rounded-full bg-gradient-to-r from-amber-500 to-rose-600 text-white font-black text-sm sm:text-lg shadow-xl border border-amber-200">
+              TUYỆT KỸ KẾT LIỄU!
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Active Question Card (Shown during live match) -->
+      <div id="battle-question-panel" class="hidden rounded-3xl bg-gradient-to-br from-indigo-950 via-slate-900 to-purple-950 text-white border-2 border-amber-400/60 shadow-2xl p-4 sm:p-6">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <span id="turn-indicator-badge" class="px-3.5 py-1 rounded-full text-xs font-black bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950">
+            LƯỢT XUẤT CHIÊU CỦA HỌC SINH 1
+          </span>
+          <div class="flex items-center gap-3 text-xs font-extrabold">
+            <span class="px-3 py-1 rounded-xl bg-cyan-500/20 text-cyan-300 border border-cyan-400/30">
+              Điểm P1: <span id="score-p1-text">0</span>
+            </span>
+            <span class="px-3 py-1 rounded-xl bg-rose-500/20 text-rose-300 border border-rose-400/30">
+              Điểm P2: <span id="score-p2-text">0</span>
+            </span>
+          </div>
+        </div>
+
+        <!-- Question Text -->
+        <div class="rounded-2xl bg-white/10 border border-white/15 p-4 mb-4">
+          <p id="active-question-text" class="text-base sm:text-lg font-bold leading-relaxed text-amber-50">
+            Nội dung câu hỏi...
+          </p>
+        </div>
+
+        <!-- 4 Options Grid (A, B, C, D) -->
+        <div id="active-options-grid" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+      </div>
+
+      <!-- Post-Match Result Summary Card -->
+      <div id="battle-result-panel" class="hidden rounded-3xl bg-gradient-to-br from-amber-100 via-white to-rose-100 border-2 border-amber-400 shadow-2xl p-6 text-center space-y-4">
+        <div class="inline-flex items-center justify-center w-16 h-16 rounded-3xl bg-gradient-to-br from-amber-400 to-rose-600 text-white text-3xl shadow-lg">
+          🏆
+        </div>
+        <h3 id="result-title" class="text-2xl sm:text-3xl font-black text-slate-900">Chiến Thắng Tuyệt Đối!</h3>
+        <p id="result-subtitle" class="text-sm sm:text-base font-semibold text-slate-600 max-w-xl mx-auto">
+          Hoàn thành 100% câu hỏi kiểm tra và tung đòn kết liễu K.O.!
+        </p>
+        <div class="flex flex-wrap items-center justify-center gap-3 pt-2">
+          <button type="button" onclick="window.resetToLobby()"
+            class="btn-wuxia-gold text-white font-extrabold px-6 py-3 rounded-2xl text-sm">
+            🔄 Quay Lại Sảnh Chọn Nhân Vật
+          </button>
+          <button type="button" onclick="window.switchTab('leaderboard')"
+            class="px-6 py-3 rounded-2xl font-extrabold text-sm bg-indigo-600 hover:bg-indigo-700 text-white shadow-md">
+            🏆 Xem Bảng Xếp Hạng
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         TAB 3: MỤC TIVI (Trình chiếu trực tiếp & Mã PIN/QR lớp học)
+    ========================================================== -->
+    <section id="view-tv" class="hidden space-y-5">
+      <div class="rounded-3xl bg-gradient-to-br from-indigo-950 via-purple-950 to-slate-950 text-white border-2 border-amber-400/60 shadow-2xl p-5 sm:p-6">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-5">
+          <div>
+            <span class="inline-block px-3 py-1 rounded-full text-xs font-extrabold bg-pink-500/20 text-pink-300 border border-pink-400/40 mb-1">
+              📺 MÀN HÌNH TRÌNH CHIẾU LỚP HỌC (TIVI)
+            </span>
+            <h2 class="text-2xl font-black text-amber-300">Trực Tiếp Võ Đài Tứ Linh Đấu Trí</h2>
+          </div>
+
+          <!-- Live Room PIN & QR Banner on TV -->
+          <div class="flex items-center gap-4 rounded-2xl bg-white/10 border border-amber-300/40 px-4 py-2.5">
+            <div>
+              <div class="text-[11px] uppercase font-bold text-amber-300">Mã PIN Phòng Thi</div>
+              <div id="tv-pin-display" class="text-3xl font-black tracking-[0.2em] font-mono text-white">----</div>
+            </div>
+            <div id="tv-qrcode" class="bg-white p-1.5 rounded-xl"></div>
+          </div>
+        </div>
+
+        <!-- Live Match Telemetry on TV -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div class="rounded-2xl bg-gradient-to-br from-cyan-900/70 to-blue-950/70 border border-cyan-400/40 p-4">
+            <div class="text-xs font-bold text-cyan-300 uppercase mb-1">Võ Sĩ Bên Trái</div>
+            <div id="tv-p1-name" class="text-xl font-black text-white">Chưa vào trận</div>
+            <div id="tv-p1-stats" class="text-sm font-bold text-amber-300 mt-1">Sinh lực: 100 HP • Điểm: 0</div>
+          </div>
+
+          <div class="rounded-2xl bg-gradient-to-br from-amber-500/20 to-rose-600/20 border border-amber-400/50 p-4 text-center flex flex-col justify-center">
+            <div class="text-xs font-bold text-amber-300 uppercase">Trạng Thái Trận Đấu</div>
+            <div id="tv-match-status" class="text-lg sm:text-xl font-black text-white mt-1">Đang chờ học sinh vào phòng</div>
+            <div id="tv-question-progress" class="text-xs font-semibold text-indigo-200 mt-1">Câu hỏi: 0 / 0</div>
+          </div>
+
+          <div class="rounded-2xl bg-gradient-to-br from-rose-900/70 to-purple-950/70 border border-rose-400/40 p-4 text-right">
+            <div class="text-xs font-bold text-rose-300 uppercase mb-1">Võ Sĩ Bên Phải</div>
+            <div id="tv-p2-name" class="text-xl font-black text-white">Boss Ma Tôn AI</div>
+            <div id="tv-p2-stats" class="text-sm font-bold text-amber-300 mt-1">Sinh lực: 100 HP • Điểm: 0</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         TAB 4: BẢNG XẾP HẠNG (Vinh danh Top 3 & Kết quả thi đấu)
+    ========================================================== -->
+    <section id="view-leaderboard" class="hidden space-y-5">
+      <div class="rounded-3xl bg-gradient-to-br from-amber-50 via-pink-50 to-indigo-100 border-2 border-amber-300 shadow-xl p-5 sm:p-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
+          <div>
+            <span class="inline-block px-3 py-1 rounded-full text-xs font-extrabold bg-gradient-to-r from-amber-500 to-rose-600 text-white mb-1">
+              🏆 BẢNG VÀNG VÕ LÂM
+            </span>
+            <h2 class="text-2xl font-black text-slate-900">Bảng Xếp Hạng Cao Thủ Đấu Trí</h2>
+          </div>
+          <button type="button" onclick="window.clearLeaderboard()"
+            class="self-start sm:self-auto px-4 py-2 rounded-2xl text-xs font-extrabold bg-white hover:bg-rose-50 text-rose-600 border border-rose-200 shadow-sm">
+            🗑️ Đặt Lại Bảng Điểm
+          </button>
+        </div>
+
+        <!-- Top 3 Podium -->
+        <div id="leaderboard-podium" class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6"></div>
+
+        <!-- Full Ranking Table -->
+        <div class="rounded-2xl bg-white/90 border border-indigo-100 overflow-hidden shadow-md">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-gradient-to-r from-indigo-600 via-purple-600 to-rose-600 text-white text-xs uppercase">
+                  <th class="py-3 px-4">Hạng</th>
+                  <th class="py-3 px-4">Học Sinh</th>
+                  <th class="py-3 px-4">Nhân Vật 3D</th>
+                  <th class="py-3 px-4">Mã PIN</th>
+                  <th class="py-3 px-4">Điểm Số</th>
+                  <th class="py-3 px-4">Kết Quả</th>
+                </tr>
+              </thead>
+              <tbody id="leaderboard-tbody" class="divide-y divide-slate-100 text-sm font-semibold"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <script>
+    /**
+     * =========================================================================
+     * GLOBAL STATE & STORAGE KEYS (NO SAMPLE QUESTIONS — TEACHER .DOCX ONLY)
+     * =========================================================================
+     */
+    const STORAGE_KEY_ROOM = 'tulinh3d_active_room_v1';
+    const STORAGE_KEY_LB = 'tulinh3d_leaderboard_v1';
+    const STORAGE_KEY_LIVE = 'tulinh3d_live_match_v1';
+    const broadcastChannel = ('BroadcastChannel' in window) ? new BroadcastChannel('tulinh3d_sync_channel') : null;
+
+    const HERO_CATALOG = {
+      lam_kiem: {
+        id: 'lam_kiem',
+        name: 'Lam Bạch Kiếm Khách',
+        weapon: 'Hàn Băng Kiếm',
+        primaryColor: 0x1d4ed8,
+        trimColor: 0xf8fafc,
+        auraColor: 0x38bdf8,
+        hairColor: 0x0f172a,
+        isFemale: false,
+        weaponType: 'sword'
+      },
+      bach_tien: {
+        id: 'bach_tien',
+        name: 'Bạch Y Tiên Tử',
+        weapon: 'Tử Hà Ngọc Kiếm',
+        primaryColor: 0xf8fafc,
+        trimColor: 0xc084fc,
+        auraColor: 0xe879f9,
+        hairColor: 0x1e1b4b,
+        isFemale: true,
+        weaponType: 'sword'
+      },
+      hac_de: {
+        id: 'hac_de',
+        name: 'Hắc Tử Kiếm Đế',
+        weapon: 'Huyền Thiết Ma Kiếm',
+        primaryColor: 0x1e1b4b,
+        trimColor: 0xf59e0b,
+        auraColor: 0x9333ea,
+        hairColor: 0x090d16,
+        isFemale: false,
+        weaponType: 'greatsword'
+      },
+      hong_thuong: {
+        id: 'hong_thuong',
+        name: 'Hồng Y Thương Thần',
+        weapon: 'Xích Hỏa Long Thương',
+        primaryColor: 0xdc2626,
+        trimColor: 0xfbbf24,
+        auraColor: 0xf97316,
+        hairColor: 0x1c1917,
+        isFemale: true,
+        weaponType: 'spear'
+      }
+    };
+
+    const appState = {
+      activeTab: 'teacher',
+      room: null, // { pin: '1234', fileName: '...', questions: [...] }
+      selectedHero: 'lam_kiem',
+      opponentHero: 'hac_de',
+      gameMode: 'ai', // 'ai' | 'pvp'
+      match: {
+        active: false,
+        finished: false,
+        questions: [],
+        currentIndex: 0,
+        turn: 1, // 1 or 2
+        p1Name: 'Học Sinh 1',
+        p2Name: 'Boss Ma Tôn AI',
+        p1Hp: 100,
+        p2Hp: 100,
+        p1Score: 0,
+        p2Score: 0,
+        locked: false
+      }
+    };
+
+    /**
+     * =========================================================================
+     * TOAST MESSAGE HELPER (NEVER USES alert() OR confirm())
+     * =========================================================================
+     */
+    let toastTimer = null;
+    function showToast(msg, icon = '⚔️') {
+      const box = document.getElementById('toast-box');
+      const msgEl = document.getElementById('toast-msg');
+      const iconEl = document.getElementById('toast-icon');
+      if (!box || !msgEl || !iconEl) return;
+
+      msgEl.textContent = msg;
+      iconEl.textContent = icon;
+      box.classList.remove('opacity-0', '-translate-y-3');
+      box.classList.add('opacity-100', 'translate-y-0');
+
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        box.classList.add('opacity-0', '-translate-y-3');
+        box.classList.remove('opacity-100', 'translate-y-0');
+      }, 3600);
+    }
+
+    /**
+     * =========================================================================
+     * SYNTHESIZED SOUND EFFECTS (WEB AUDIO API — NO EXTERNAL URLS)
+     * =========================================================================
+     */
+    let audioCtx = null;
+    function playWuxiaSound(type) {
+      try {
+        if (!audioCtx) {
+          audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+
+        if (type === 'slash') {
+          // Sharp sword slash whoosh + metallic blade ring
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(820, now);
+          osc.frequency.exponentialRampToValueAtTime(160, now + 0.24);
+          gain.gain.setValueAtTime(0.24, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+          osc.start(now);
+          osc.stop(now + 0.26);
+
+          const ring = audioCtx.createOscillator();
+          const ringGain = audioCtx.createGain();
+          ring.type = 'sine';
+          ring.connect(ringGain);
+          ringGain.connect(audioCtx.destination);
+          ring.frequency.setValueAtTime(1480, now + 0.04);
+          ring.frequency.exponentialRampToValueAtTime(920, now + 0.32);
+          ringGain.gain.setValueAtTime(0.14, now + 0.04);
+          ringGain.gain.exponentialRampToValueAtTime(0.001, now + 0.33);
+          ring.start(now + 0.04);
+          ring.stop(now + 0.34);
+        } else if (type === 'thrust') {
+          // High-velocity piercing sword light beam zing
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(320, now);
+          osc.frequency.exponentialRampToValueAtTime(1250, now + 0.14);
+          osc.frequency.exponentialRampToValueAtTime(220, now + 0.28);
+          gain.gain.setValueAtTime(0.25, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.29);
+          osc.start(now);
+          osc.stop(now + 0.3);
+        } else if (type === 'hit') {
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(180, now);
+          osc.frequency.exponentialRampToValueAtTime(55, now + 0.3);
+          gain.gain.setValueAtTime(0.28, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
+          osc.start(now);
+          osc.stop(now + 0.33);
+        } else if (type === 'ko') {
+          // Deep gong + thunderous finisher + victorious chime
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(115, now);
+          osc.frequency.exponentialRampToValueAtTime(48, now + 1.15);
+          gain.gain.setValueAtTime(0.42, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 1.2);
+          osc.start(now);
+          osc.stop(now + 1.22);
+
+          const chime = audioCtx.createOscillator();
+          const chimeGain = audioCtx.createGain();
+          chime.type = 'triangle';
+          chime.connect(chimeGain);
+          chimeGain.connect(audioCtx.destination);
+          chime.frequency.setValueAtTime(523.25, now + 0.15);
+          chime.frequency.setValueAtTime(659.25, now + 0.3);
+          chime.frequency.setValueAtTime(783.99, now + 0.45);
+          chimeGain.gain.setValueAtTime(0.25, now + 0.15);
+          chimeGain.gain.exponentialRampToValueAtTime(0.001, now + 1.1);
+          chime.start(now + 0.15);
+          chime.stop(now + 1.15);
+        }
+      } catch (e) {
+        // Ignore audio context block before user gesture
+      }
+    }
+
+    /**
+     * =========================================================================
+     * NAVIGATION TAB CONTROLLER
+     * =========================================================================
+     */
+    window.switchTab = function(tabName) {
+      appState.activeTab = tabName;
+      const tabs = ['teacher', 'student', 'tv', 'leaderboard'];
+      const activeStyles = {
+        teacher: 'bg-gradient-to-r from-amber-500 to-orange-600 text-white border-amber-500 shadow-md',
+        student: 'bg-gradient-to-r from-cyan-600 to-indigo-600 text-white border-cyan-500 shadow-md',
+        tv: 'bg-gradient-to-r from-purple-600 to-pink-600 text-white border-purple-500 shadow-md',
+        leaderboard: 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white border-emerald-500 shadow-md'
+      };
+      const inactiveStyle = 'bg-white/90 text-slate-700 border-slate-200 hover:bg-amber-50';
+
+      tabs.forEach((t) => {
+        const viewEl = document.getElementById(`view-${t}`);
+        const btnEl = document.getElementById(`nav-${t}`);
+        if (viewEl) viewEl.classList.toggle('hidden', t !== tabName);
+        if (btnEl) {
+          btnEl.className = `tab-btn px-3 sm:px-4 py-2.5 rounded-2xl font-bold text-xs sm:text-sm transition-all flex items-center justify-center gap-1.5 border ${t === tabName ? activeStyles[t] : inactiveStyle}`;
+        }
+      });
+
+      if (tabName === 'student') {
+        setTimeout(resizeThreeArena, 40);
+      } else if (tabName === 'tv') {
+        refreshTvPanel();
+      } else if (tabName === 'leaderboard') {
+        renderLeaderboard();
+      }
+    };
+
+    /**
+     * =========================================================================
+     * STRICT 4-OPTION (A, B, C, D) .DOCX PARSER WITH BOLD ANSWER DETECTION
+     * =========================================================================
+     */
+    function normalizeSpaces(str) {
+      return (str || '')
+        .replace(/[\u00A0\u1680\u2000-\u200B\u202F\u205F\u3000]/g, ' ')
+        .replace(/\t+/g, ' ');
+    }
+
+    /**
+     * Splits a single paragraph (with parallel charBold boolean array) into
+     * individual option segments if A., B., C., D. appear inline on the same line.
+     */
+    function splitInlineSegments(text, boldArr) {
+      const cleanText = normalizeSpaces(text);
+      // Match option markers like A. / B) / C: / D. at start or preceded by whitespace
+      const markerRegex = /(?:^|\s)([A-Da-d])[\.\)\:]\s*/g;
+      const matches = [];
+      let m;
+      while ((m = markerRegex.exec(cleanText)) !== null) {
+        const fullMatch = m[0];
+        const leadingSpaceLen = fullMatch.length - fullMatch.trimStart().length;
+        const markerStart = m.index + leadingSpaceLen;
+        const contentStart = m.index + fullMatch.length;
+        matches.push({
+          letter: m[1].toUpperCase(),
+          markerStart,
+          contentStart
+        });
+      }
+
+      if (matches.length <= 1) {
+        return [{ text: cleanText.trim(), boldArr }];
+      }
+
+      const segments = [];
+      // Any question stem before the first option marker
+      if (matches[0].markerStart > 0) {
+        const stemText = cleanText.slice(0, matches[0].markerStart).trim();
+        if (stemText) {
+          segments.push({
+            text: stemText,
+            boldArr: boldArr.slice(0, matches[0].markerStart)
+          });
+        }
+      }
+
+      for (let i = 0; i < matches.length; i++) {
+        const start = matches[i].markerStart;
+        const end = (i + 1 < matches.length) ? matches[i + 1].markerStart : cleanText.length;
+        const segText = cleanText.slice(start, end).trim();
+        const segBold = boldArr.slice(start, end);
+        if (segText) {
+          segments.push({ text: segText, boldArr: segBold });
+        }
+      }
+      return segments;
+    }
+
+    /**
+     * Direct OOXML parser via JSZip to preserve exact <w:b> run bolding,
+     * <w:br/> soft line breaks, and <w:tc> table cells.
+     */
+    async function extractLinesFromDocxXml(arrayBuffer) {
+      const zip = await JSZip.loadAsync(arrayBuffer);
+      const docXmlFile = zip.file('word/document.xml');
+      if (!docXmlFile) throw new Error('Không tìm thấy word/document.xml');
+
+      const xmlStr = await docXmlFile.async('string');
+      const parser = new DOMParser();
+      const xmlDoc = parser.parseFromString(xmlStr, 'application/xml');
+
+      const paragraphs = Array.from(xmlDoc.getElementsByTagName('w:p'));
+      const extractedSegments = [];
+
+      paragraphs.forEach((p) => {
+        let currentText = '';
+        let currentBold = [];
+
+        const flushLine = () => {
+          const trimmed = normalizeSpaces(currentText).trim();
+          if (trimmed) {
+            const subSegments = splitInlineSegments(currentText, currentBold);
+            subSegments.forEach((s) => extractedSegments.push(s));
+          }
+          currentText = '';
+          currentBold = [];
+        };
+
+        const runs = Array.from(p.getElementsByTagName('w:r'));
+        runs.forEach((r) => {
+          const rPr = r.getElementsByTagName('w:rPr')[0];
+          let isBold = false;
+          if (rPr) {
+            const bTag = rPr.getElementsByTagName('w:b')[0];
+            if (bTag) {
+              const val = bTag.getAttribute('w:val');
+              isBold = (val === null || val === 'true' || val === '1' || val === 'on');
+            }
+          }
+
+          for (let i = 0; i < r.childNodes.length; i++) {
+            const node = r.childNodes[i];
+            if (node.nodeName === 'w:t') {
+              const t = node.textContent || '';
+              for (let c = 0; c < t.length; c++) {
+                currentText += t[c];
+                currentBold.push(isBold);
+              }
+            } else if (node.nodeName === 'w:br' || node.nodeName === 'w:cr') {
+              flushLine();
+            } else if (node.nodeName === 'w:tab') {
+              currentText += ' ';
+              currentBold.push(isBold);
+            }
+          }
+        });
+
+        flushLine();
+      });
+
+      return extractedSegments;
+    }
+
+    function buildQuestionsFromSegments(segments) {
+      const questions = [];
+      let currentQ = null;
+
+      const finalizeQuestion = () => {
+        if (!currentQ) return;
+        const { A, B, C, D } = currentQ.options;
+        if (currentQ.prompt && A && B && C && D) {
+          // Determine correct answer from bold formatting (fallback to index 0 if teacher forgot bold)
+          const letters = ['A', 'B', 'C', 'D'];
+          let bestIdx = 0;
+          let maxBoldScore = -1;
+
+          letters.forEach((L, idx) => {
+            const optObj = currentQ.options[L];
+            const boldCount = optObj.boldArr.filter(Boolean).length;
+            if (boldCount > maxBoldScore && boldCount > 0) {
+              maxBoldScore = boldCount;
+              bestIdx = idx;
+            }
+          });
+
+          questions.push({
+            id: questions.length + 1,
+            prompt: currentQ.prompt,
+            options: [A.text, B.text, C.text, D.text],
+            correctIndex: bestIdx
+          });
+        }
+        currentQ = null;
+      };
+
+      const optPattern = /^([A-Da-d])[\.\)\:]\s*(.+)$/;
+      const qPrefixPattern = /^(?:Câu\s*\d+[\.\:\-\)]*\s*|\d+[\.\)\:]\s+)/i;
+
+      segments.forEach((seg) => {
+        const line = seg.text.trim();
+        if (!line) return;
+
+        const optMatch = line.match(optPattern);
+        if (optMatch && currentQ) {
+          const letter = optMatch[1].toUpperCase();
+          const content = optMatch[2].trim();
+          // Keep bold flags corresponding to the option content (or whole option)
+          const prefixLen = line.indexOf(optMatch[2]);
+          const contentBold = seg.boldArr.slice(Math.max(0, prefixLen));
+          // Also include marker bolding in case only "A." was bolded
+          const hasAnyBold = seg.boldArr.some(Boolean);
+          currentQ.options[letter] = {
+            text: content,
+            boldArr: contentBold.some(Boolean) ? contentBold : (hasAnyBold ? [true] : [false])
+          };
+        } else {
+          // Check if we already collected options for previous question -> start new question
+          if (currentQ && (currentQ.options.A || currentQ.options.B || currentQ.options.C || currentQ.options.D)) {
+            finalizeQuestion();
+          }
+
+          if (!currentQ) {
+            const cleanedPrompt = line.replace(qPrefixPattern, '').trim() || line;
+            currentQ = {
+              prompt: cleanedPrompt,
+              options: { A: null, B: null, C: null, D: null }
+            };
+          } else {
+            // Multi-line question prompt continuation before option A
+            currentQ.prompt += ' ' + line;
+          }
+        }
+      });
+
+      finalizeQuestion();
+      return questions;
+    }
+
+    function generateUnique4DigitPin() {
+      const currentPin = appState.room ? appState.room.pin : null;
+      let pin = String(Math.floor(1000 + Math.random() * 9000));
+      while (pin === currentPin) {
+        pin = String(Math.floor(1000 + Math.random() * 9000));
+      }
+      return pin;
+    }
+
+    /**
+     * Fallback HTML parser via Mammoth.js in case a .docx file uses styles/tables
+     * where bold formatting is inherited via <pStyle> or HTML <strong>/<b>.
+     */
+    async function extractQuestionsFromMammothHtml(arrayBuffer) {
+      if (typeof mammoth === 'undefined') return [];
+      const result = await mammoth.convertToHtml({ arrayBuffer });
+      const parser = new DOMParser();
+      const doc = parser.parseFromString(result.value || '', 'text/html');
+      const blocks = Array.from(doc.querySelectorAll('p, li, td'));
+      const segments = [];
+
+      blocks.forEach((el) => {
+        // Avoid double-reading <p> inside <td>
+        if (el.tagName === 'TD' && el.querySelector('p')) return;
+        let text = '';
+        let boldArr = [];
+
+        const walk = (node, inheritedBold) => {
+          if (node.nodeType === Node.TEXT_NODE) {
+            const val = node.nodeValue || '';
+            for (let i = 0; i < val.length; i++) {
+              text += val[i];
+              boldArr.push(inheritedBold);
+            }
+          } else if (node.nodeType === Node.ELEMENT_NODE) {
+            const tag = node.tagName.toUpperCase();
+            if (tag === 'BR') {
+              const trimmed = normalizeSpaces(text).trim();
+              if (trimmed) {
+                splitInlineSegments(text, boldArr).forEach((s) => segments.push(s));
+              }
+              text = '';
+              boldArr = [];
+              return;
+            }
+            const isBold = inheritedBold || tag === 'B' || tag === 'STRONG';
+            node.childNodes.forEach((child) => walk(child, isBold));
+          }
+        };
+
+        walk(el, false);
+        const trimmed = normalizeSpaces(text).trim();
+        if (trimmed) {
+          splitInlineSegments(text, boldArr).forEach((s) => segments.push(s));
+        }
+      });
+
+      return buildQuestionsFromSegments(segments);
+    }
+
+    window.handleDocxUpload = async function(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+
+      if (!file.name.toLowerCase().endsWith('.docx')) {
+        showToast('Vui lòng chọn đúng tệp Word có đuôi .docx!', '⚠️');
+        return;
+      }
+
+      try {
+        const arrayBuffer = await file.arrayBuffer();
+        let questions = [];
+
+        try {
+          const segments = await extractLinesFromDocxXml(arrayBuffer);
+          questions = buildQuestionsFromSegments(segments);
+        } catch (xmlErr) {
+          console.warn('OOXML parser fallback:', xmlErr);
+        }
+
+        if (!questions || questions.length === 0) {
+          questions = await extractQuestionsFromMammothHtml(arrayBuffer);
+        }
+
+        if (!questions || questions.length === 0) {
+          showToast('Không tìm thấy câu hỏi hợp lệ có đủ 4 đáp án A, B, C, D trong tệp!', '⚠️');
+          return;
+        }
+
+        const pin = generateUnique4DigitPin();
+        appState.room = {
+          pin,
+          fileName: file.name,
+          questions,
+          createdAt: Date.now()
+        };
+
+        persistAndBroadcastRoom(appState.room);
+        renderTeacherRoomUI();
+        showToast(`Đã tải lên ${questions.length} câu hỏi & tạo Mã PIN: ${pin}!`, '✅');
+      } catch (err) {
+        console.error('Lỗi đọc file .docx:', err);
+        showToast('Không thể đọc tệp .docx này. Vui lòng kiểm tra lại định dạng tệp!', '❌');
+      } finally {
+        event.target.value = '';
+      }
+    };
+
+    function buildShareableRoomUrl(room, maxLen = 950) {
+      const baseUrl = window.location.href.split('#')[0].split('?')[0];
+      if (!room) return baseUrl;
+      try {
+        const compactPayload = {
+          p: room.pin,
+          f: room.fileName,
+          q: room.questions.map((item) => [item.prompt, item.options, item.correctIndex])
+        };
+        const compressed = LZString.compressToEncodedURIComponent(JSON.stringify(compactPayload));
+        const fullUrl = `${baseUrl}#pin=${room.pin}&data=${compressed}`;
+        // Keep QR payload safely under qrcode.min.js capacity limit to avoid TypeError
+        if (compressed && fullUrl.length <= maxLen) {
+          return fullUrl;
+        }
+      } catch (e) {
+        // Fallback to PIN-only URL
+      }
+      return `${baseUrl}#pin=${room.pin}`;
+    }
+
+    function renderSafeQrCode(containerEl, room, size) {
+      if (!containerEl || !room || !room.pin) return;
+      containerEl.innerHTML = '';
+      const baseUrl = window.location.href.split('#')[0].split('?')[0];
+      const candidates = [
+        buildShareableRoomUrl(room, 900),
+        `${baseUrl}#pin=${room.pin}`,
+        `PIN:${room.pin}`
+      ];
+
+      for (const text of candidates) {
+        try {
+          containerEl.innerHTML = '';
+          new QRCode(containerEl, {
+            text,
+            width: size,
+            height: size,
+            colorDark: '#1e1b4b',
+            colorLight: '#ffffff',
+            correctLevel: QRCode.CorrectLevel.L
+          });
+          return;
+        } catch (err) {
+          // Try shorter fallback payload if QR capacity is exceeded
+        }
+      }
+    }
+
+    function persistAndBroadcastRoom(room) {
+      if (!room) {
+        localStorage.removeItem(STORAGE_KEY_ROOM);
+        return;
+      }
+      try {
+        localStorage.setItem(STORAGE_KEY_ROOM, JSON.stringify(room));
+      } catch (e) {
+        // Ignore quota error if exam is huge
+      }
+      if (broadcastChannel) {
+        broadcastChannel.postMessage({ type: 'ROOM_UPDATED', room });
+      }
+    }
+
+    function renderTeacherRoomUI() {
+      const room = appState.room;
+      const badge = document.getElementById('teacher-q-badge');
+      const fileLabel = document.getElementById('uploaded-file-name');
+      const previewWrap = document.getElementById('teacher-preview-wrap');
+      const previewTitle = document.getElementById('teacher-preview-title');
+      const listEl = document.getElementById('teacher-question-list');
+      const pinDisplay = document.getElementById('teacher-pin-display');
+      const pinStatus = document.getElementById('teacher-pin-status');
+      const qrBox = document.getElementById('teacher-qrcode');
+      const quickTestBtn = document.getElementById('btn-quick-test-student');
+
+      if (!room || !room.questions || room.questions.length === 0) {
+        badge.textContent = 'Chưa có đề';
+        badge.className = 'px-3 py-1.5 rounded-2xl text-xs font-extrabold bg-slate-100 text-slate-600 border border-slate-200';
+        fileLabel.textContent = 'Hỗ trợ tách chuẩn cả 4 đáp án A, B, C, D nằm cùng hàng hoặc xuống dòng';
+        previewWrap.classList.add('hidden');
+        pinDisplay.textContent = '----';
+        pinStatus.textContent = 'Vui lòng tải tệp .docx ở Bước 1 để tạo mã PIN';
+        qrBox.innerHTML = '<p class="text-xs text-slate-400 text-center px-4">Mã QR phòng thi sẽ hiển thị tại đây sau khi tải đề</p>';
+        quickTestBtn.classList.add('hidden');
+        return;
+      }
+
+      badge.textContent = `${room.questions.length} câu hợp lệ`;
+      badge.className = 'px-3 py-1.5 rounded-2xl text-xs font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-300';
+      fileLabel.textContent = `Tệp đang dùng: ${room.fileName}`;
+      previewWrap.classList.remove('hidden');
+      previewTitle.textContent = `Đã trích xuất ${room.questions.length} câu hỏi (đủ 4 đáp án A, B, C, D)`;
+
+      const letters = ['A', 'B', 'C', 'D'];
+      listEl.innerHTML = room.questions.map((q, idx) => `
+        <div class="rounded-2xl bg-white border border-amber-200 p-3 shadow-sm text-xs">
+          <div class="font-extrabold text-slate-900 mb-1.5">Câu ${idx + 1}: ${escapeHtml(q.prompt)}</div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+            ${q.options.map((opt, oIdx) => `
+              <div class="px-2.5 py-1 rounded-xl border ${oIdx === q.correctIndex ? 'bg-emerald-50 border-emerald-400 text-emerald-900 font-extrabold' : 'bg-slate-50 border-slate-200 text-slate-700'}">
+                <span class="font-black">${letters[oIdx]}.</span> ${escapeHtml(opt)} ${oIdx === q.correctIndex ? '✓' : ''}
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `).join('');
+
+      pinDisplay.textContent = room.pin;
+      pinStatus.textContent = `Đã khóa theo đề "${room.fileName}" (${room.questions.length} câu)`;
+      quickTestBtn.classList.remove('hidden');
+
+      // Render QR Code safely without exceeding qrcode.min.js buffer limit
+      renderSafeQrCode(qrBox, room, 164);
+
+      refreshTvPanel();
+    }
+
+    window.regenerateRoomPin = function() {
+      if (!appState.room || !appState.room.questions.length) {
+        showToast('Giáo viên cần tải đề kiểm tra (.docx) lên trước khi tạo mã PIN!', '⚠️');
+        return;
+      }
+      appState.room.pin = generateUnique4DigitPin();
+      persistAndBroadcastRoom(appState.room);
+      renderTeacherRoomUI();
+      showToast(`Đã tạo Mã PIN mới: ${appState.room.pin} và cập nhật Mã QR!`, '🔄');
+    };
+
+    window.copyRoomLink = function() {
+      if (!appState.room || !appState.room.questions.length) {
+        showToast('Chưa có đề kiểm tra để tạo đường link phòng thi!', '⚠️');
+        return;
+      }
+      const shareUrl = buildShareableRoomUrl(appState.room);
+      const tempInput = document.createElement('textarea');
+      tempInput.value = shareUrl;
+      document.body.appendChild(tempInput);
+      tempInput.select();
+      try {
+        document.execCommand('copy');
+        showToast(`Đã sao chép link phòng thi (Mã PIN: ${appState.room.pin})!`, '🔗');
+      } catch (e) {
+        showToast('Không thể tự động sao chép, vui lòng thử lại!', '⚠️');
+      }
+      document.body.removeChild(tempInput);
+    };
+
+    window.clearTeacherExam = function() {
+      appState.room = null;
+      persistAndBroadcastRoom(null);
+      const input = document.getElementById('docx-input');
+      if (input) input.value = '';
+      renderTeacherRoomUI();
+      showToast('Đã xóa đề kiểm tra hiện tại.', '🗑️');
+    };
+
+    window.quickTestAsStudent = function() {
+      if (!appState.room) return;
+      document.getElementById('student-pin-input').value = appState.room.pin;
+      const p1Input = document.getElementById('p1-name-input');
+      if (!p1Input.value.trim()) p1Input.value = 'Học Sinh Thử Nghiệm';
+      window.switchTab('student');
+      showToast(`Đã tự điền Mã PIN ${appState.room.pin}. Hãy chọn nhân vật và bấm Bắt Đầu!`, '🎮');
+    };
+
+    /**
+     * =========================================================================
+     * STUDENT LOBBY, HERO SELECTION & GAME MODE
+     * =========================================================================
+     */
+    window.setGameMode = function(mode) {
+      appState.gameMode = mode;
+      const aiBtn = document.getElementById('mode-ai-btn');
+      const pvpBtn = document.getElementById('mode-pvp-btn');
+      const p2Input = document.getElementById('p2-name-input');
+
+      if (mode === 'ai') {
+        aiBtn.className = 'px-3 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition-all flex items-center justify-center gap-1.5 bg-gradient-to-r from-amber-500 to-rose-600 text-white shadow';
+        pvpBtn.className = 'px-3 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition-all flex items-center justify-center gap-1.5 text-slate-600 hover:text-slate-900';
+        p2Input.value = 'Boss Ma Tôn AI';
+        p2Input.disabled = true;
+      } else {
+        pvpBtn.className = 'px-3 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition-all flex items-center justify-center gap-1.5 bg-gradient-to-r from-indigo-600 to-purple-600 text-white shadow';
+        aiBtn.className = 'px-3 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition-all flex items-center justify-center gap-1.5 text-slate-600 hover:text-slate-900';
+        p2Input.value = '';
+        p2Input.placeholder = 'Nhập tên Học Sinh 2...';
+        p2Input.disabled = false;
+      }
+    };
+
+    window.selectHero = function(heroId) {
+      if (!HERO_CATALOG[heroId]) return;
+      appState.selectedHero = heroId;
+      // Pick distinct rival hero
+      const allIds = Object.keys(HERO_CATALOG);
+      appState.opponentHero = allIds.find((id) => id !== heroId && id === 'hac_de') || allIds.find((id) => id !== heroId);
+
+      document.getElementById('selected-hero-label').textContent = `Đang chọn: ${HERO_CATALOG[heroId].name}`;
+      document.getElementById('hud-p1-name').textContent = HERO_CATALOG[heroId].name;
+
+      Object.keys(HERO_CATALOG).forEach((id) => {
+        const card = document.getElementById(`hero-card-${id}`);
+        if (!card) return;
+        if (id === heroId) {
+          card.classList.add('ring-2', 'ring-amber-500', 'border-amber-500', 'scale-[1.02]');
+        } else {
+          card.classList.remove('ring-2', 'ring-amber-500', 'border-amber-500', 'scale-[1.02]');
+        }
+      });
+
+      rebuildArenaFighters();
+    };
+
+    /**
+     * =========================================================================
+     * BATTLE ENGINE: PLAYS 100% OF TEACHER'S QUESTIONS, THEN EXECUTES K.O.
+     * =========================================================================
+     */
+    window.startBattle = function() {
+      const enteredPin = (document.getElementById('student-pin-input').value || '').trim();
+      const p1Name = (document.getElementById('p1-name-input').value || '').trim() || 'Học Sinh 1';
+      const p2Name = appState.gameMode === 'ai'
+        ? 'Boss Ma Tôn AI'
+        : ((document.getElementById('p2-name-input').value || '').trim() || 'Học Sinh 2');
+
+      if (!/^\d{4}$/.test(enteredPin)) {
+        showToast('Vui lòng nhập đúng Mã PIN gồm 4 chữ số của giáo viên!', '🔑');
+        return;
+      }
+
+      // Load latest room from memory or localStorage
+      if (!appState.room) {
+        try {
+          const saved = JSON.parse(localStorage.getItem(STORAGE_KEY_ROOM) || 'null');
+          if (saved) appState.room = saved;
+        } catch (e) {}
+      }
+
+      if (!appState.room || !appState.room.questions || appState.room.questions.length === 0) {
+        showToast('Chưa có đề kiểm tra! Giáo viên cần tải đề .docx lên trước.', '📜');
+        return;
+      }
+
+      if (appState.room.pin !== enteredPin) {
+        showToast(`Mã PIN ${enteredPin} không khớp với phòng thi hiện tại (${appState.room.pin})!`, '❌');
+        return;
+      }
+
+      // Initialize match state with exact teacher questions
+      appState.match = {
+        active: true,
+        finished: false,
+        questions: [...appState.room.questions],
+        currentIndex: 0,
+        turn: 1,
+        p1Name,
+        p2Name,
+        p1Hp: 100,
+        p2Hp: 100,
+        p1Score: 0,
+        p2Score: 0,
+        locked: false
+      };
+
+      document.getElementById('student-lobby-panel').classList.add('hidden');
+      document.getElementById('battle-result-panel').classList.add('hidden');
+      document.getElementById('ko-overlay').classList.add('hidden');
+      document.getElementById('battle-question-panel').classList.remove('hidden');
+
+      document.getElementById('hud-p1-name').textContent = `${p1Name} (${HERO_CATALOG[appState.selectedHero].name})`;
+      document.getElementById('hud-p2-name').textContent = p2Name;
+
+      resetFightersPose();
+      updateBattleHud();
+      renderCurrentQuestion();
+      broadcastLiveMatch();
+      showToast('Trận đấu bắt đầu! Hãy trả lời hết toàn bộ câu hỏi để tung tuyệt kỹ K.O.!', '⚔️');
+    };
+
+    function updateBattleHud() {
+      const m = appState.match;
+      document.getElementById('hud-p1-hp-text').textContent = `${Math.max(0, Math.round(m.p1Hp))} HP`;
+      document.getElementById('hud-p2-hp-text').textContent = `${Math.max(0, Math.round(m.p2Hp))} HP`;
+      document.getElementById('hud-p1-hp-bar').style.width = `${Math.max(0, m.p1Hp)}%`;
+      document.getElementById('hud-p2-hp-bar').style.width = `${Math.max(0, m.p2Hp)}%`;
+
+      document.getElementById('score-p1-text').textContent = m.p1Score;
+      document.getElementById('score-p2-text').textContent = m.p2Score;
+      document.getElementById('hud-q-counter').textContent = `Câu ${Math.min(m.currentIndex + 1, m.questions.length)}/${m.questions.length}`;
+    }
+
+    function renderCurrentQuestion() {
+      const m = appState.match;
+      const q = m.questions[m.currentIndex];
+      if (!q) return;
+
+      const turnBadge = document.getElementById('turn-indicator-badge');
+      if (appState.gameMode === 'pvp') {
+        turnBadge.textContent = m.turn === 1
+          ? `LƯỢT XUẤT CHIÊU CỦA ${m.p1Name.toUpperCase()}`
+          : `LƯỢT XUẤT CHIÊU CỦA ${m.p2Name.toUpperCase()}`;
+      } else {
+        turnBadge.textContent = `CÂU HỎI ${m.currentIndex + 1} / ${m.questions.length} • ${m.p1Name.toUpperCase()}`;
+      }
+
+      document.getElementById('active-question-text').textContent = `Câu ${m.currentIndex + 1}: ${q.prompt}`;
+
+      const letters = ['A', 'B', 'C', 'D'];
+      const optionThemes = [
+        'from-sky-500/20 to-blue-600/20 border-sky-400/50 hover:border-sky-300',
+        'from-emerald-500/20 to-teal-600/20 border-emerald-400/50 hover:border-emerald-300',
+        'from-amber-500/20 to-orange-600/20 border-amber-400/50 hover:border-amber-300',
+        'from-fuchsia-500/20 to-purple-600/20 border-fuchsia-400/50 hover:border-fuchsia-300'
+      ];
+
+      const grid = document.getElementById('active-options-grid');
+      grid.innerHTML = q.options.map((optText, idx) => `
+        <button type="button" onclick="window.submitBattleAnswer(${idx})"
+          class="option-btn text-left p-3.5 sm:p-4 rounded-2xl bg-gradient-to-r ${optionThemes[idx]} border-2 transition-all flex items-start gap-3 hover:scale-[1.01] active:scale-[0.99]">
+          <span class="w-8 h-8 rounded-xl bg-amber-400 text-slate-950 font-black flex items-center justify-center shrink-0 shadow">
+            ${letters[idx]}
+          </span>
+          <span class="text-sm sm:text-base font-bold text-white pt-1">${escapeHtml(optText)}</span>
+        </button>
+      `).join('');
+    }
+
+    window.submitBattleAnswer = function(selectedIdx) {
+      const m = appState.match;
+      if (!m.active || m.finished || m.locked) return;
+      m.locked = true;
+
+      const q = m.questions[m.currentIndex];
+      const isCorrect = (selectedIdx === q.correctIndex);
+      const isFinalQuestion = (m.currentIndex >= m.questions.length - 1);
+
+      // Highlight selected & correct option buttons
+      const btns = document.querySelectorAll('#active-options-grid .option-btn');
+      btns.forEach((btn, idx) => {
+        btn.disabled = true;
+        if (idx === q.correctIndex) {
+          btn.classList.add('!bg-emerald-600', '!border-emerald-300', 'ring-2', 'ring-emerald-300');
+        } else if (idx === selectedIdx && !isCorrect) {
+          btn.classList.add('!bg-rose-700', '!border-rose-300');
+        }
+      });
+
+      // Calibrate non-lethal chip damage before the final question so 100% of questions are completed
+      const totalQ = Math.max(1, m.questions.length);
+      const chipDamage = Math.max(4, Math.floor(80 / totalQ));
+      const moveType = (m.currentIndex % 2 === 0) ? 'slash' : 'thrust';
+      const moveLabel = moveType === 'slash' ? 'Liên Hoàn Kiếm Trảm' : 'Xuyên Tâm Quang Kiếm';
+
+      if (appState.gameMode === 'ai') {
+        if (isCorrect) {
+          m.p1Score += 100;
+          if (!isFinalQuestion) {
+            m.p2Hp = Math.max(15, m.p2Hp - chipDamage);
+          }
+          triggerAttackAnimation(1, false, moveType);
+          playWuxiaSound(moveType);
+          showToast(`Chính xác! Xuất chiêu ${moveLabel} đánh trúng đối thủ!`, '⚡');
+        } else {
+          m.p2Score += 80;
+          if (!isFinalQuestion) {
+            m.p1Hp = Math.max(15, m.p1Hp - chipDamage);
+          }
+          triggerAttackAnimation(2, false, moveType);
+          playWuxiaSound('hit');
+          showToast(`Chưa chính xác! Đối thủ phản công bằng ${moveLabel}!`, '💥');
+        }
+      } else {
+        // 2-Player Alternating Solo Duel Turns
+        if (m.turn === 1) {
+          if (isCorrect) {
+            m.p1Score += 100;
+            if (!isFinalQuestion) m.p2Hp = Math.max(15, m.p2Hp - chipDamage);
+            triggerAttackAnimation(1, false, moveType);
+            playWuxiaSound(moveType);
+            showToast(`${m.p1Name} tung chiêu ${moveLabel}!`, '⚔️');
+          } else {
+            if (!isFinalQuestion) m.p1Hp = Math.max(15, m.p1Hp - chipDamage);
+            triggerAttackAnimation(2, false, moveType);
+            playWuxiaSound('hit');
+            showToast(`${m.p1Name} sơ hở! ${m.p2Name} phản đòn!`, '💥');
+          }
+          m.turn = 2;
+        } else {
+          if (isCorrect) {
+            m.p2Score += 100;
+            if (!isFinalQuestion) m.p1Hp = Math.max(15, m.p1Hp - chipDamage);
+            triggerAttackAnimation(2, false, moveType);
+            playWuxiaSound(moveType);
+            showToast(`${m.p2Name} tung chiêu ${moveLabel}!`, '⚔️');
+          } else {
+            if (!isFinalQuestion) m.p2Hp = Math.max(15, m.p2Hp - chipDamage);
+            triggerAttackAnimation(1, false, moveType);
+            playWuxiaSound('hit');
+            showToast(`${m.p2Name} sơ hở! ${m.p1Name} phản đòn!`, '💥');
+          }
+          m.turn = 1;
+        }
+      }
+
+      updateBattleHud();
+      broadcastLiveMatch();
+
+      setTimeout(() => {
+        if (isFinalQuestion) {
+          // Immediately execute K.O. finisher once all questions are completed!
+          executeFinalKoSequence();
+        } else {
+          m.currentIndex += 1;
+          m.locked = false;
+          updateBattleHud();
+          renderCurrentQuestion();
+          broadcastLiveMatch();
+        }
+      }, 1050);
+    };
+
+    function executeFinalKoSequence() {
+      const m = appState.match;
+      m.finished = true;
+
+      // Determine winner based on score & remaining HP
+      const p1Wins = (m.p1Score > m.p2Score) || (m.p1Score === m.p2Score && m.p1Hp >= m.p2Hp);
+      const winnerSide = p1Wins ? 1 : 2;
+      const winnerName = p1Wins ? m.p1Name : m.p2Name;
+      const winnerHeroName = p1Wins ? HERO_CATALOG[appState.selectedHero].name : HERO_CATALOG[appState.opponentHero].name;
+
+      if (p1Wins) {
+        m.p2Hp = 0;
+      } else {
+        m.p1Hp = 0;
+      }
+      updateBattleHud();
+
+      // 3D Ultimate Finisher Strike + Screen Shake + K.O. Banner + Audio
+      triggerAttackAnimation(winnerSide, true, 'ultimate');
+      playWuxiaSound('ko');
+
+      const arenaWrap = document.getElementById('student-arena-container');
+      arenaWrap.classList.add('animate-shake');
+      setTimeout(() => arenaWrap.classList.remove('animate-shake'), 650);
+
+      const koOverlay = document.getElementById('ko-overlay');
+      const koBanner = document.getElementById('ko-winner-banner');
+      koBanner.textContent = `${winnerName.toUpperCase()} (${winnerHeroName}) KẾT LIỄU!`;
+      koOverlay.classList.remove('hidden');
+
+      // Record winner to Leaderboard
+      saveLeaderboardRecord({
+        playerName: p1Wins ? m.p1Name : m.p2Name,
+        heroName: winnerHeroName,
+        pin: appState.room ? appState.room.pin : '----',
+        score: p1Wins ? m.p1Score : m.p2Score,
+        outcome: p1Wins ? 'Thắng K.O.!' : 'Thắng Đối Kháng K.O.!',
+        timestamp: Date.now()
+      });
+
+      broadcastLiveMatch();
+
+      setTimeout(() => {
+        document.getElementById('battle-question-panel').classList.add('hidden');
+        const resPanel = document.getElementById('battle-result-panel');
+        resPanel.classList.remove('hidden');
+        document.getElementById('result-title').textContent = `🏆 ${winnerName} Giành Chiến Thắng K.O.!`;
+        document.getElementById('result-subtitle').textContent =
+          `Hoàn thành trọn vẹn ${m.questions.length}/${m.questions.length} câu hỏi kiểm tra • Tỷ số: ${m.p1Name} (${m.p1Score}đ) - ${m.p2Name} (${m.p2Score}đ)`;
+      }, 1700);
+    }
+
+    window.resetToLobby = function() {
+      appState.match.active = false;
+      appState.match.finished = false;
+      document.getElementById('ko-overlay').classList.add('hidden');
+      document.getElementById('battle-question-panel').classList.add('hidden');
+      document.getElementById('battle-result-panel').classList.add('hidden');
+      document.getElementById('student-lobby-panel').classList.remove('hidden');
+      resetFightersPose();
+      setTimeout(resizeThreeArena, 40);
+    };
+
+    /**
+     * =========================================================================
+     * THREE.JS 3D WUXIA ARENA & 4 HUMANOID HEROES — REAL 1V1 SOLO COMBAT
+     * (Articulated Slash/Thrust/Ultimate Animations, Luminous Sword Beams,
+     *  Impact Sparks, Shockwave Rings & Cinematic K.O. Finisher)
+     * =========================================================================
+     */
+    let scene, camera, renderer;
+    let p1Group, p2Group, portalRing, energySlashMesh, swordBeamMesh, shockwaveRingMesh, petalsPoints, sparkPoints;
+    let sparkVelocities = [];
+    let cameraBasePos = { x: 0, y: 2.35, z: 7.4 };
+    let cameraTargetPos = { x: 0, y: 2.35, z: 7.4 };
+    let animState = {
+      p1X: -1.85,
+      p2X: 1.85,
+      p1Y: 0,
+      p2Y: 0,
+      p1Fallen: false,
+      p2Fallen: false,
+      slashAlpha: 0,
+      slashX: 0,
+      beamAlpha: 0,
+      beamX: 0,
+      beamScaleX: 1,
+      shockAlpha: 0,
+      shockScale: 0.2,
+      shockX: 0,
+      sparkAlpha: 0,
+      duel: {
+        active: false,
+        attacker: 1,
+        moveType: 'slash', // 'slash' | 'thrust' | 'ultimate'
+        isKo: false,
+        startTime: 0,
+        duration: 850
+      }
+    };
+
+    function broadcastLiveMatch() {
+      const payload = {
+        room: appState.room,
+        match: appState.match,
+        selectedHero: appState.selectedHero,
+        opponentHero: appState.opponentHero
+      };
+      try {
+        localStorage.setItem(STORAGE_KEY_LIVE, JSON.stringify(payload));
+      } catch (e) {}
+      if (broadcastChannel) {
+        broadcastChannel.postMessage({ type: 'LIVE_MATCH_UPDATED', payload });
+      }
+      refreshTvPanel();
+    }
+
+    function refreshTvPanel() {
+      const pinEl = document.getElementById('tv-pin-display');
+      const qrEl = document.getElementById('tv-qrcode');
+      if (!pinEl || !qrEl) return;
+
+      const room = appState.room;
+      pinEl.textContent = room ? room.pin : '----';
+      qrEl.innerHTML = '';
+      if (room && room.pin) {
+        renderSafeQrCode(qrEl, room, 76);
+      }
+
+      const m = appState.match;
+      document.getElementById('tv-p1-name').textContent = m.p1Name || 'Chưa vào trận';
+      document.getElementById('tv-p1-stats').textContent = `Sinh lực: ${Math.max(0, Math.round(m.p1Hp))} HP • Điểm: ${m.p1Score}`;
+      document.getElementById('tv-p2-name').textContent = m.p2Name || 'Boss Ma Tôn AI';
+      document.getElementById('tv-p2-stats').textContent = `Sinh lực: ${Math.max(0, Math.round(m.p2Hp))} HP • Điểm: ${m.p2Score}`;
+
+      if (m.finished) {
+        document.getElementById('tv-match-status').textContent = '🔥 K.O.! ĐÃ PHÂN THẮNG BẠI!';
+      } else if (m.active) {
+        document.getElementById('tv-match-status').textContent = '⚔️ ĐANG GIAO CHIẾN QUYẾT LIỆT';
+      } else {
+        document.getElementById('tv-match-status').textContent = 'Đang chờ học sinh vào phòng';
+      }
+      document.getElementById('tv-question-progress').textContent =
+        `Câu hỏi: ${m.questions.length ? Math.min(m.currentIndex + 1, m.questions.length) : 0} / ${m.questions.length}`;
+    }
+
+    function getLeaderboardRecords() {
+      try {
+        return JSON.parse(localStorage.getItem(STORAGE_KEY_LB) || '[]');
+      } catch (e) {
+        return [];
+      }
+    }
+
+    function saveLeaderboardRecord(entry) {
+      const list = getLeaderboardRecords();
+      list.push(entry);
+      list.sort((a, b) => b.score - a.score || a.timestamp - b.timestamp);
+      const top50 = list.slice(0, 50);
+      try {
+        localStorage.setItem(STORAGE_KEY_LB, JSON.stringify(top50));
+      } catch (e) {}
+      renderLeaderboard();
+    }
+
+    window.clearLeaderboard = function() {
+      localStorage.removeItem(STORAGE_KEY_LB);
+      renderLeaderboard();
+      showToast('Đã đặt lại bảng xếp hạng!', '🗑️');
+    };
+
+    function renderLeaderboard() {
+      const podiumEl = document.getElementById('leaderboard-podium');
+      const tbodyEl = document.getElementById('leaderboard-tbody');
+      if (!podiumEl || !tbodyEl) return;
+
+      const records = getLeaderboardRecords();
+      if (records.length === 0) {
+        podiumEl.innerHTML = `
+          <div class="col-span-3 rounded-2xl bg-white/80 border border-amber-200 p-6 text-center text-sm font-bold text-slate-500">
+            Chưa có cao thủ nào ghi danh. Hãy hoàn thành một trận đấu để lên Bảng Vàng!
+          </div>`;
+        tbodyEl.innerHTML = '';
+        return;
+      }
+
+      const podiumStyles = [
+        { medal: '🥇 HẠNG NHẤT', bg: 'from-amber-300 via-yellow-200 to-amber-400 border-amber-500 text-amber-950' },
+        { medal: '🥈 HẠNG NHÌ', bg: 'from-slate-200 via-white to-slate-300 border-slate-400 text-slate-900' },
+        { medal: '🥉 HẠNG BA', bg: 'from-orange-200 via-amber-100 to-orange-300 border-orange-400 text-orange-950' }
+      ];
+
+      podiumEl.innerHTML = records.slice(0, 3).map((rec, idx) => `
+        <div class="rounded-2xl bg-gradient-to-br ${podiumStyles[idx].bg} border-2 p-4 shadow-lg text-center">
+          <div class="text-xs font-black tracking-wider mb-1">${podiumStyles[idx].medal}</div>
+          <div class="text-lg font-black truncate">${escapeHtml(rec.playerName)}</div>
+          <div class="text-xs font-bold opacity-80">${escapeHtml(rec.heroName)} • PIN ${escapeHtml(rec.pin)}</div>
+          <div class="mt-2 inline-block px-3 py-1 rounded-full bg-slate-900 text-amber-300 font-black text-sm">
+            ${rec.score} Điểm
+          </div>
+        </div>
+      `).join('');
+
+      tbodyEl.innerHTML = records.map((rec, idx) => `
+        <tr class="hover:bg-amber-50/70">
+          <td class="py-3 px-4 font-black text-indigo-700">#${idx + 1}</td>
+          <td class="py-3 px-4 font-extrabold text-slate-900">${escapeHtml(rec.playerName)}</td>
+          <td class="py-3 px-4 text-slate-700">${escapeHtml(rec.heroName)}</td>
+          <td class="py-3 px-4 font-mono font-bold text-amber-700">${escapeHtml(rec.pin)}</td>
+          <td class="py-3 px-4 font-black text-emerald-700">${rec.score}</td>
+          <td class="py-3 px-4"><span class="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-rose-100 text-rose-700">${escapeHtml(rec.outcome)}</span></td>
+        </tr>
+      `).join('');
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function initThreeArena() {
+      const mount = document.getElementById('three-arena-mount');
+      if (!mount || typeof THREE === 'undefined') return;
+
+      const width = mount.clientWidth || 800;
+      const height = mount.clientHeight || 420;
+
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x0b132b);
+      scene.fog = new THREE.FogExp2(0x131c3f, 0.036);
+
+      camera = new THREE.PerspectiveCamera(44, width / height, 0.1, 100);
+      camera.position.set(cameraBasePos.x, cameraBasePos.y, cameraBasePos.z);
+      camera.lookAt(0, 1.35, 0);
+
+      renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+      renderer.setSize(width, height);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      mount.innerHTML = '';
+      mount.appendChild(renderer.domElement);
+
+      // Lighting: Bright Moonlit Sanctuary + Warm Lantern Rim Lights
+      const hemiLight = new THREE.HemisphereLight(0x93c5fd, 0x312e81, 1.25);
+      scene.add(hemiLight);
+
+      const moonLight = new THREE.DirectionalLight(0xe0f2fe, 1.65);
+      moonLight.position.set(4, 10, 6);
+      moonLight.castShadow = true;
+      moonLight.shadow.mapSize.set(1024, 1024);
+      scene.add(moonLight);
+
+      const leftLanternLight = new THREE.PointLight(0xf59e0b, 1.8, 12);
+      leftLanternLight.position.set(-4.2, 2.4, 1.8);
+      scene.add(leftLanternLight);
+
+      const rightLanternLight = new THREE.PointLight(0xf97316, 1.8, 12);
+      rightLanternLight.position.set(4.2, 2.4, 1.8);
+      scene.add(rightLanternLight);
+
+      buildWuxiaSanctuaryEnvironment();
+      rebuildArenaFighters();
+      buildCombatVfxMeshes();
+
+      window.addEventListener('resize', resizeThreeArena);
+      requestAnimationFrame(animateThreeArena);
+    }
+
+    function buildWuxiaSanctuaryEnvironment() {
+      // Carved Golden Dragon Stone Arena Floor
+      const floorGeo = new THREE.CylinderGeometry(4.9, 5.2, 0.45, 48);
+      const floorMat = new THREE.MeshStandardMaterial({
+        color: 0x334155,
+        roughness: 0.45,
+        metalness: 0.35
+      });
+      const floorMesh = new THREE.Mesh(floorGeo, floorMat);
+      floorMesh.position.y = -0.225;
+      floorMesh.receiveShadow = true;
+      scene.add(floorMesh);
+
+      // Golden Bagua & Dragon Engravings on Stage
+      const outerGoldRing = new THREE.Mesh(
+        new THREE.RingGeometry(3.65, 3.88, 64),
+        new THREE.MeshBasicMaterial({ color: 0xfbbf24, side: THREE.DoubleSide })
+      );
+      outerGoldRing.rotation.x = -Math.PI / 2;
+      outerGoldRing.position.y = 0.01;
+      scene.add(outerGoldRing);
+
+      const innerGoldRing = new THREE.Mesh(
+        new THREE.RingGeometry(1.75, 1.92, 64),
+        new THREE.MeshBasicMaterial({ color: 0xf59e0b, side: THREE.DoubleSide })
+      );
+      innerGoldRing.rotation.x = -Math.PI / 2;
+      innerGoldRing.position.y = 0.012;
+      scene.add(innerGoldRing);
+
+      // Glowing Full Moon & Mystic Dragon Portal Gate in Background
+      const moonMesh = new THREE.Mesh(
+        new THREE.CircleGeometry(2.3, 48),
+        new THREE.MeshBasicMaterial({ color: 0xfef9c3, fog: false })
+      );
+      moonMesh.position.set(0, 4.9, -11);
+      scene.add(moonMesh);
+
+      const portalGeo = new THREE.TorusGeometry(1.45, 0.09, 16, 64);
+      const portalMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+      portalRing = new THREE.Mesh(portalGeo, portalMat);
+      portalRing.position.set(0, 2.25, -5.2);
+      scene.add(portalRing);
+
+      const portalCore = new THREE.Mesh(
+        new THREE.CircleGeometry(1.36, 48),
+        new THREE.MeshBasicMaterial({
+          color: 0x1d4ed8,
+          transparent: true,
+          opacity: 0.45,
+          side: THREE.DoubleSide
+        })
+      );
+      portalCore.position.set(0, 2.25, -5.22);
+      scene.add(portalCore);
+
+      // Temple Pillars, Roof Eaves & Red Martial Banners ("武")
+      const pillarMat = new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.4 });
+      const goldTrimMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.7, roughness: 0.25 });
+
+      [-3.4, 3.4].forEach((px) => {
+        const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.25, 4.4, 20), pillarMat);
+        pillar.position.set(px, 2.2, -4.4);
+        scene.add(pillar);
+
+        const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.18, 20), goldTrimMat);
+        cap.position.set(px, 4.35, -4.4);
+        scene.add(cap);
+
+        // Red War Banner
+        const banner = new THREE.Mesh(
+          new THREE.PlaneGeometry(0.75, 2.1),
+          new THREE.MeshStandardMaterial({ color: 0xb91c1c, side: THREE.DoubleSide })
+        );
+        banner.position.set(px, 2.75, -4.05);
+        scene.add(banner);
+      });
+
+      // Pagoda Curved Roof Beam
+      const roofBeam = new THREE.Mesh(
+        new THREE.BoxGeometry(8.8, 0.36, 1.3),
+        new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.4, roughness: 0.5 })
+      );
+      roofBeam.position.set(0, 4.55, -4.4);
+      scene.add(roofBeam);
+
+      const roofGoldEdge = new THREE.Mesh(new THREE.BoxGeometry(9.1, 0.1, 1.38), goldTrimMat);
+      roofGoldEdge.position.set(0, 4.38, -4.4);
+      scene.add(roofGoldEdge);
+
+      // Twin Cascading Waterfalls
+      [-5.6, 5.6].forEach((wx) => {
+        const waterfall = new THREE.Mesh(
+          new THREE.PlaneGeometry(1.4, 6.2),
+          new THREE.MeshBasicMaterial({
+            color: 0x7dd3fc,
+            transparent: true,
+            opacity: 0.55,
+            side: THREE.DoubleSide
+          })
+        );
+        waterfall.position.set(wx, 2.9, -7.2);
+        scene.add(waterfall);
+      });
+
+      // Floating Cherry Blossom Petals
+      const petalCount = 120;
+      const petalPositions = new Float32Array(petalCount * 3);
+      for (let i = 0; i < petalCount; i++) {
+        petalPositions[i * 3] = (Math.random() - 0.5) * 12;
+        petalPositions[i * 3 + 1] = Math.random() * 6;
+        petalPositions[i * 3 + 2] = (Math.random() - 0.5) * 8;
+      }
+      const petalGeo = new THREE.BufferGeometry();
+      petalGeo.setAttribute('position', new THREE.BufferAttribute(petalPositions, 3));
+      const petalMat = new THREE.PointsMaterial({ color: 0xf9a8d4, size: 0.09, transparent: true, opacity: 0.85 });
+      petalsPoints = new THREE.Points(petalGeo, petalMat);
+      scene.add(petalsPoints);
+    }
+
+    function createWuxiaFighterMesh(heroConfig, facingDir) {
+      const root = new THREE.Group();
+      root.userData.facingDir = facingDir;
+
+      const skinMat = new THREE.MeshStandardMaterial({ color: 0xfde6d8, roughness: 0.55 });
+      const robeMat = new THREE.MeshStandardMaterial({ color: heroConfig.primaryColor, roughness: 0.45 });
+      const trimMat = new THREE.MeshStandardMaterial({ color: heroConfig.trimColor, metalness: 0.45, roughness: 0.3 });
+      const hairMat = new THREE.MeshStandardMaterial({ color: heroConfig.hairColor, roughness: 0.4 });
+      const bootMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5 });
+
+      // Glowing Aura Ring under Fighter's Feet
+      const footAura = new THREE.Mesh(
+        new THREE.RingGeometry(0.55, 0.78, 36),
+        new THREE.MeshBasicMaterial({
+          color: heroConfig.auraColor,
+          side: THREE.DoubleSide,
+          transparent: true,
+          opacity: 0.85
+        })
+      );
+      footAura.rotation.x = -Math.PI / 2;
+      footAura.position.y = 0.02;
+      root.add(footAura);
+      root.userData.footAura = footAura;
+
+      // Swirling Qi Ribbon Torus
+      const qiSwirl = new THREE.Mesh(
+        new THREE.TorusGeometry(0.68, 0.028, 12, 48),
+        new THREE.MeshBasicMaterial({ color: heroConfig.auraColor, transparent: true, opacity: 0.7 })
+      );
+      qiSwirl.rotation.x = Math.PI / 2.3;
+      qiSwirl.position.y = 0.95;
+      root.add(qiSwirl);
+      root.userData.qiSwirl = qiSwirl;
+
+      // Body Pivot (for lunge, lean, jump & K.O. knockdown)
+      const bodyPivot = new THREE.Group();
+      root.add(bodyPivot);
+      root.userData.bodyPivot = bodyPivot;
+
+      // Articulated Legs & Martial Boots
+      [-0.16, 0.16].forEach((lx, idx) => {
+        const legPivot = new THREE.Group();
+        legPivot.position.set(lx, 0.88, 0);
+
+        const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.09, 0.44, 14), robeMat);
+        thigh.position.y = -0.22;
+        legPivot.add(thigh);
+
+        const boot = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.095, 0.44, 14), bootMat);
+        boot.position.y = -0.64;
+        legPivot.add(boot);
+
+        // Stance stride
+        legPivot.rotation.z = idx === 0 ? 0.16 : -0.16;
+        bodyPivot.add(legPivot);
+        if (idx === 0) root.userData.leftLeg = legPivot;
+        else root.userData.rightLeg = legPivot;
+      });
+
+      // Torso & Layered Hanfu Skirt
+      const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.18, 0.68, 18), robeMat);
+      torso.position.y = 1.24;
+      torso.castShadow = true;
+      bodyPivot.add(torso);
+
+      const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.1, 18), trimMat);
+      belt.position.y = 0.94;
+      bodyPivot.add(belt);
+
+      const skirt = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.38, 0.56, 20, 1, true), robeMat);
+      skirt.material.side = THREE.DoubleSide;
+      skirt.position.y = 0.66;
+      bodyPivot.add(skirt);
+
+      // Shoulder Armor / Silk Epaulettes
+      [-0.27, 0.27].forEach((sx) => {
+        const pauldron = new THREE.Mesh(new THREE.SphereGeometry(0.12, 14, 14), trimMat);
+        pauldron.scale.set(1.2, 0.75, 1.1);
+        pauldron.position.set(sx, 1.54, 0);
+        bodyPivot.add(pauldron);
+      });
+
+      // Head, Face & Flowing Hair
+      const headGroup = new THREE.Group();
+      headGroup.position.set(0, 1.82, 0);
+      bodyPivot.add(headGroup);
+
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.21, 20, 20), skinMat);
+      headGroup.add(head);
+
+      const hairCap = new THREE.Mesh(
+        new THREE.SphereGeometry(0.222, 20, 20, 0, Math.PI * 2, 0, Math.PI * 0.62),
+        hairMat
+      );
+      hairCap.rotation.x = -0.25;
+      headGroup.add(hairCap);
+
+      const ponytail = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.68, 14), hairMat);
+      ponytail.position.set(-0.18, -0.14, -0.08);
+      ponytail.rotation.z = 0.42;
+      headGroup.add(ponytail);
+
+      // Off-Hand Arm
+      const offArm = new THREE.Group();
+      offArm.position.set(-0.28, 1.48, -0.1);
+      const offSleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.11, 0.48, 12), robeMat);
+      offSleeve.position.y = -0.22;
+      offArm.add(offSleeve);
+      offArm.rotation.z = -0.55;
+      bodyPivot.add(offArm);
+      root.userData.offArm = offArm;
+
+      // Weapon Arm + Luminous Sword / Greatsword / Fire Spear
+      const weaponArm = new THREE.Group();
+      weaponArm.position.set(0.28, 1.48, 0.1);
+      const wSleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.12, 0.48, 12), robeMat);
+      wSleeve.position.y = -0.22;
+      weaponArm.add(wSleeve);
+
+      const weaponPivot = new THREE.Group();
+      weaponPivot.position.set(0, -0.44, 0);
+      weaponArm.add(weaponPivot);
+
+      const hilt = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.28, 10), trimMat);
+      hilt.rotation.z = -Math.PI / 2;
+      weaponPivot.add(hilt);
+
+      const guard = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.24, 0.12), trimMat);
+      guard.position.x = 0.14;
+      weaponPivot.add(guard);
+
+      const bladeLen = heroConfig.weaponType === 'spear' ? 1.85 : (heroConfig.weaponType === 'greatsword' ? 1.45 : 1.25);
+      const bladeRadius = heroConfig.weaponType === 'spear' ? 0.025 : 0.045;
+
+      // Core Luminous Blade
+      const bladeMesh = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.008, bladeRadius, bladeLen, 12),
+        new THREE.MeshBasicMaterial({ color: 0xffffff })
+      );
+      bladeMesh.rotation.z = -Math.PI / 2;
+      bladeMesh.position.x = 0.14 + bladeLen / 2;
+      weaponPivot.add(bladeMesh);
+
+      // Outer Radiant Aura Sheath around Blade
+      const bladeGlow = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.02, bladeRadius * 2.1, bladeLen * 1.04, 12),
+        new THREE.MeshBasicMaterial({
+          color: heroConfig.auraColor,
+          transparent: true,
+          opacity: 0.55
+        })
+      );
+      bladeGlow.rotation.z = -Math.PI / 2;
+      bladeGlow.position.x = 0.14 + bladeLen / 2;
+      weaponPivot.add(bladeGlow);
+
+      // Tip Sparkle Orb
+      const tipOrb = new THREE.Mesh(
+        new THREE.SphereGeometry(0.065, 12, 12),
+        new THREE.MeshBasicMaterial({ color: heroConfig.auraColor })
+      );
+      tipOrb.position.x = 0.14 + bladeLen;
+      weaponPivot.add(tipOrb);
+
+      weaponArm.rotation.z = 0.65;
+      bodyPivot.add(weaponArm);
+
+      root.userData.weaponArm = weaponArm;
+      root.userData.weaponPivot = weaponPivot;
+
+      // Mirror Fighter 2 to face Left toward Fighter 1
+      if (facingDir < 0) {
+        root.scale.x = -1;
+      }
+
+      return root;
+    }
+
+    function rebuildArenaFighters() {
+      if (!scene) return;
+      if (p1Group) scene.remove(p1Group);
+      if (p2Group) scene.remove(p2Group);
+
+      const h1 = HERO_CATALOG[appState.selectedHero] || HERO_CATALOG.lam_kiem;
+      const h2 = HERO_CATALOG[appState.opponentHero] || HERO_CATALOG.hac_de;
+
+      p1Group = createWuxiaFighterMesh(h1, 1);
+      p1Group.position.set(animState.p1X, 0, 0.25);
+      scene.add(p1Group);
+
+      p2Group = createWuxiaFighterMesh(h2, -1);
+      p2Group.position.set(animState.p2X, 0, 0.25);
+      scene.add(p2Group);
+    }
+
+    function buildCombatVfxMeshes() {
+      // Crescent Sword Slash Wave
+      energySlashMesh = new THREE.Mesh(
+        new THREE.TorusGeometry(0.95, 0.08, 12, 36, Math.PI * 0.85),
+        new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0 })
+      );
+      energySlashMesh.position.set(0, 1.35, 0.4);
+      scene.add(energySlashMesh);
+
+      // Piercing Luminous Sword Beam
+      swordBeamMesh = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.06, 0.16, 2.6, 14),
+        new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0 })
+      );
+      swordBeamMesh.rotation.z = Math.PI / 2;
+      swordBeamMesh.position.set(0, 1.3, 0.4);
+      scene.add(swordBeamMesh);
+
+      // Ground Shockwave Ring
+      shockwaveRingMesh = new THREE.Mesh(
+        new THREE.RingGeometry(0.35, 0.62, 48),
+        new THREE.MeshBasicMaterial({
+          color: 0xfbbf24,
+          side: THREE.DoubleSide,
+          transparent: true,
+          opacity: 0
+        })
+      );
+      shockwaveRingMesh.rotation.x = -Math.PI / 2;
+      shockwaveRingMesh.position.set(0, 0.05, 0.25);
+      scene.add(shockwaveRingMesh);
+
+      // Impact Sparks Burst
+      const sparkCount = 48;
+      const sparkPos = new Float32Array(sparkCount * 3);
+      sparkVelocities = [];
+      for (let i = 0; i < sparkCount; i++) {
+        sparkPos[i * 3] = 0;
+        sparkPos[i * 3 + 1] = 1.3;
+        sparkPos[i * 3 + 2] = 0.3;
+        sparkVelocities.push({
+          vx: (Math.random() - 0.5) * 0.16,
+          vy: (Math.random() - 0.2) * 0.16,
+          vz: (Math.random() - 0.5) * 0.16
+        });
+      }
+      const sparkGeo = new THREE.BufferGeometry();
+      sparkGeo.setAttribute('position', new THREE.BufferAttribute(sparkPos, 3));
+      sparkPoints = new THREE.Points(
+        sparkGeo,
+        new THREE.PointsMaterial({ color: 0xfef08a, size: 0.13, transparent: true, opacity: 0 })
+      );
+      scene.add(sparkPoints);
+    }
+
+    function resetFightersPose() {
+      animState.p1X = -1.85;
+      animState.p2X = 1.85;
+      animState.p1Y = 0;
+      animState.p2Y = 0;
+      animState.p1Fallen = false;
+      animState.p2Fallen = false;
+      animState.duel.active = false;
+      cameraTargetPos = { ...cameraBasePos };
+
+      if (p1Group) {
+        p1Group.position.set(-1.85, 0, 0.25);
+        p1Group.userData.bodyPivot.rotation.set(0, 0, 0);
+        p1Group.userData.weaponArm.rotation.z = 0.65;
+      }
+      if (p2Group) {
+        p2Group.position.set(1.85, 0, 0.25);
+        p2Group.userData.bodyPivot.rotation.set(0, 0, 0);
+        p2Group.userData.weaponArm.rotation.z = 0.65;
+      }
+    }
+
+    function triggerAttackAnimation(attackerSide, isKoFinisher, moveType = 'slash') {
+      animState.duel = {
+        active: true,
+        attacker: attackerSide,
+        moveType: isKoFinisher ? 'ultimate' : moveType,
+        isKo: isKoFinisher,
+        startTime: performance.now(),
+        duration: isKoFinisher ? 1150 : 820
+      };
+
+      const heroCfg = attackerSide === 1
+        ? (HERO_CATALOG[appState.selectedHero] || HERO_CATALOG.lam_kiem)
+        : (HERO_CATALOG[appState.opponentHero] || HERO_CATALOG.hac_de);
+
+      if (energySlashMesh) energySlashMesh.material.color.setHex(heroCfg.auraColor);
+      if (swordBeamMesh) swordBeamMesh.material.color.setHex(heroCfg.auraColor);
+      if (shockwaveRingMesh) shockwaveRingMesh.material.color.setHex(isKoFinisher ? 0xef4444 : heroCfg.auraColor);
+
+      // Reset spark particles to clash center
+      if (sparkPoints) {
+        const posAttr = sparkPoints.geometry.attributes.position;
+        const clashX = attackerSide === 1 ? 0.65 : -0.65;
+        for (let i = 0; i < posAttr.count; i++) {
+          posAttr.setXYZ(i, clashX, 1.35, 0.35);
+        }
+        posAttr.needsUpdate = true;
+      }
+    }
+
+    function animateThreeArena(now) {
+      requestAnimationFrame(animateThreeArena);
+      if (!renderer || !scene || !camera) return;
+
+      const t = now * 0.001;
+
+      // Rotate Mystic Dragon Portal & Drift Cherry Blossoms
+      if (portalRing) portalRing.rotation.z = t * 0.45;
+      if (petalsPoints) {
+        const pos = petalsPoints.geometry.attributes.position;
+        for (let i = 0; i < pos.count; i++) {
+          let y = pos.getY(i) - 0.012;
+          let x = pos.getX(i) + Math.sin(t + i) * 0.004;
+          if (y < 0.05) y = 5.8;
+          pos.setXY(i, x, y);
+        }
+        pos.needsUpdate = true;
+      }
+
+      // Idle Breathing & Qi Aura Spin
+      [p1Group, p2Group].forEach((grp, idx) => {
+        if (!grp) return;
+        if (grp.userData.qiSwirl) {
+          grp.userData.qiSwirl.rotation.z = t * (idx === 0 ? 1.8 : -1.8);
+        }
+        const isFallen = (idx === 0 && animState.p1Fallen) || (idx === 1 && animState.p2Fallen);
+        if (!animState.duel.active && !isFallen) {
+          grp.position.y = Math.sin(t * 3.2 + idx) * 0.035;
+        }
+      });
+
+      // Active 1v1 Solo Duel Motion (Dash -> Slash/Thrust/Ultimate -> Knockback/K.O.)
+      const duel = animState.duel;
+      if (duel.active && p1Group && p2Group) {
+        const elapsed = now - duel.startTime;
+        const p = Math.min(1, elapsed / duel.duration);
+        const isP1 = duel.attacker === 1;
+        const atkGrp = isP1 ? p1Group : p2Group;
+        const defGrp = isP1 ? p2Group : p1Group;
+        const atkStart = isP1 ? -1.85 : 1.85;
+        const atkTarget = isP1 ? 0.55 : -0.55;
+        const defBase = isP1 ? 1.85 : -1.85;
+
+        if (p < 0.42) {
+          // Phase 1: Dash forward & wind up weapon
+          const k = p / 0.42;
+          const ease = 1 - Math.pow(1 - k, 2);
+          atkGrp.position.x = atkStart + (atkTarget - atkStart) * ease;
+          atkGrp.position.y = duel.moveType === 'ultimate' ? Math.sin(k * Math.PI) * 1.15 : Math.sin(k * Math.PI) * 0.22;
+          atkGrp.userData.weaponArm.rotation.z = 0.65 + ease * 1.35;
+          cameraTargetPos = { x: atkTarget * 0.25, y: 2.15, z: duel.isKo ? 6.1 : 6.85 };
+        } else if (p < 0.72) {
+          // Phase 2: Strike Impact (Slash Arc / Piercing Light Beam / Ultimate Finisher)
+          const k = (p - 0.42) / 0.3;
+          atkGrp.position.x = atkTarget;
+          atkGrp.position.y = 0;
+          atkGrp.userData.weaponArm.rotation.z = duel.moveType === 'thrust' ? -0.05 : (2.0 - k * 2.55);
+
+          // Defender recoil & K.O. knockdown
+          defGrp.position.x = defBase + (isP1 ? 0.45 : -0.45) * Math.sin(k * Math.PI * 0.5);
+          if (duel.isKo) {
+            defGrp.userData.bodyPivot.rotation.z = k * (Math.PI / 2);
+            defGrp.position.y = -0.15 * k;
+          } else {
+            defGrp.userData.bodyPivot.rotation.z = Math.sin(k * Math.PI) * 0.32;
+          }
+
+          // Activate Sword Light Beam / Crescent Slash / Shockwave / Sparks
+          const impactX = isP1 ? 0.95 : -0.95;
+          if (duel.moveType === 'thrust') {
+            animState.beamAlpha = 1 - k * 0.4;
+            animState.beamX = impactX;
+          } else {
+            animState.slashAlpha = 1 - k * 0.3;
+            animState.slashX = impactX;
+          }
+          animState.shockAlpha = 1 - k * 0.5;
+          animState.shockScale = 0.3 + k * (duel.isKo ? 2.6 : 1.5);
+          animState.shockX = defBase;
+          animState.sparkAlpha = 1;
+        } else {
+          // Phase 3: Return to guard stance (or stay fallen if K.O.)
+          const k = (p - 0.72) / 0.28;
+          atkGrp.position.x = atkTarget + (atkStart - atkTarget) * k;
+          atkGrp.userData.weaponArm.rotation.z = 0.65;
+          animState.slashAlpha = Math.max(0, 1 - k * 2);
+          animState.beamAlpha = Math.max(0, 1 - k * 2);
+          animState.shockAlpha = Math.max(0, 1 - k * 2);
+          animState.sparkAlpha = Math.max(0, 1 - k * 1.5);
+
+          if (duel.isKo) {
+            defGrp.userData.bodyPivot.rotation.z = Math.PI / 2;
+            if (isP1) animState.p2Fallen = true;
+            else animState.p1Fallen = true;
+          } else {
+            defGrp.position.x = defBase;
+            defGrp.userData.bodyPivot.rotation.z = 0;
+            cameraTargetPos = { ...cameraBasePos };
+          }
+        }
+
+        if (p >= 1) {
+          duel.active = false;
+        }
+      }
+
+      // Apply VFX Meshes Opacity & Transforms
+      if (energySlashMesh) {
+        energySlashMesh.material.opacity = animState.slashAlpha;
+        energySlashMesh.position.x = animState.slashX;
+        energySlashMesh.rotation.z += 0.18;
+      }
+      if (swordBeamMesh) {
+        swordBeamMesh.material.opacity = animState.beamAlpha;
+        swordBeamMesh.position.x = animState.beamX;
+      }
+      if (shockwaveRingMesh) {
+        shockwaveRingMesh.material.opacity = animState.shockAlpha;
+        shockwaveRingMesh.position.x = animState.shockX;
+        shockwaveRingMesh.scale.set(animState.shockScale, animState.shockScale, 1);
+      }
+      if (sparkPoints) {
+        sparkPoints.material.opacity = animState.sparkAlpha;
+        if (animState.sparkAlpha > 0.05) {
+          const posAttr = sparkPoints.geometry.attributes.position;
+          for (let i = 0; i < posAttr.count; i++) {
+            const v = sparkVelocities[i];
+            posAttr.setXYZ(
+              i,
+              posAttr.getX(i) + v.vx,
+              posAttr.getY(i) + v.vy,
+              posAttr.getZ(i) + v.vz
+            );
+          }
+          posAttr.needsUpdate = true;
+        }
+      }
+
+      // Smooth Camera Tracking
+      camera.position.x += (cameraTargetPos.x - camera.position.x) * 0.08;
+      camera.position.y += (cameraTargetPos.y - camera.position.y) * 0.08;
+      camera.position.z += (cameraTargetPos.z - camera.position.z) * 0.08;
+      camera.lookAt(0, 1.3, 0);
+
+      renderer.render(scene, camera);
+    }
+
+    function resizeThreeArena() {
+      const mount = document.getElementById('three-arena-mount');
+      if (!mount || !renderer || !camera) return;
+      const w = mount.clientWidth || 800;
+      const h = mount.clientHeight || 420;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+    }
+
+    /**
+     * =========================================================================
+     * URL HASH HYDRATION & MULTI-TAB / QR SYNCHRONIZATION
+     * =========================================================================
+     */
+    function hydrateRoomFromUrlOrStorage() {
+      const hash = window.location.hash || '';
+      if (hash.includes('pin=')) {
+        const params = new URLSearchParams(hash.replace(/^#/, ''));
+        const pin = params.get('pin');
+        const data = params.get('data');
+        if (pin && data && typeof LZString !== 'undefined') {
+          try {
+            const jsonStr = LZString.decompressFromEncodedURIComponent(data);
+            const parsed = JSON.parse(jsonStr);
+            if (parsed && Array.isArray(parsed.q) && parsed.q.length > 0) {
+              appState.room = {
+                pin: parsed.p || pin,
+                fileName: parsed.f || 'Đề kiểm tra từ mã QR',
+                questions: parsed.q.map((item, idx) => ({
+                  id: idx + 1,
+                  prompt: item[0],
+                  options: item[1],
+                  correctIndex: item[2]
+                }))
+              };
+              persistAndBroadcastRoom(appState.room);
+            }
+          } catch (e) {}
+        }
+        if (pin) {
+          const pinInput = document.getElementById('student-pin-input');
+          if (pinInput) pinInput.value = pin;
+          window.switchTab('student');
+          return;
+        }
+      }
+
+      try {
+        const savedRoom = JSON.parse(localStorage.getItem(STORAGE_KEY_ROOM) || 'null');
+        if (savedRoom && Array.isArray(savedRoom.questions) && savedRoom.questions.length > 0) {
+          appState.room = savedRoom;
+        }
+      } catch (e) {}
+    }
+
+    if (broadcastChannel) {
+      broadcastChannel.onmessage = (ev) => {
+        if (ev.data?.type === 'ROOM_UPDATED') {
+          appState.room = ev.data.room;
+          renderTeacherRoomUI();
+        } else if (ev.data?.type === 'LIVE_MATCH_UPDATED' && ev.data.payload) {
+          appState.match = ev.data.payload.match;
+          refreshTvPanel();
+        }
+      };
+    }
+
+    window.addEventListener('load', () => {
+      try {
+        window.setGameMode('ai');
+        hydrateRoomFromUrlOrStorage();
+        renderTeacherRoomUI();
+        renderLeaderboard();
+        initThreeArena();
+        if (!window.location.hash.includes('pin=')) {
+          window.switchTab('teacher');
+        }
+      } catch (err) {
+        console.error('Initialization error:', err);
+      }
+    });
+  </script>
+</body>
+</html>
